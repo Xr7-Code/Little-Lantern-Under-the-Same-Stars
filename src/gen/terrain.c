@@ -66,7 +66,7 @@ static int mountain_snowline(WorldState* w, int bx, int bz) {
 
 static Material top_block_for(const ColumnInfo* ci, WorldState* w, int bx, int bz) {
     uint32_t seed = w->seed ^ TERRAIN_SEED_PATCH;
-    if (ci->biome == BIOME_SNOW) return MAT_SNOW;
+    if (ci->biome == BIOME_SNOW) return MAT_GRASS;
     if (ci->biome == BIOME_MOUNTAIN) {
         if (ci->height >= mountain_snowline(w, bx, bz)) return MAT_SNOW;
         if (noise_hash2(seed, bx, bz) % 11 == 0) return MAT_MOSS_STONE;
@@ -107,10 +107,6 @@ void terrain_generate_chunk(WorldState* w, WorldChunk* c) {
                                                wbx * 7 + by, wbz * 11 - by);
                     if (ci->biome == BIOME_MOUNTAIN && ci->height >= mountain_snowline(w, wbx, wbz)) {
                         m = MAT_STONE;
-                        if (depth == 1 && hsh % 5 < 3) m = MAT_SNOW;
-                        else if (depth == 2 && hsh % 9 < 2) m = MAT_SNOW;
-                    } else if (ci->biome == BIOME_SNOW) {
-                        m = MAT_DIRT;
                         if (depth == 1 && hsh % 5 < 3) m = MAT_SNOW;
                         else if (depth == 2 && hsh % 9 < 2) m = MAT_SNOW;
                     } else if (ci->biome == BIOME_BEACH) {

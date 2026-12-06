@@ -163,12 +163,12 @@ static void paint_tile(int tile) {
             for (int y = 0; y < 8; y++)
                 for (int x = 0; x < 8; x++) {
                     uint32_t h = noise_hash3(ATLAS_SEED ^ 0xB6u, x / 2, y / 2, 5);
-                    int v = (int)(h % 40) - 20 + vary(tile, x, y, 5);
-                    set(tile, x, y, (uint8_t)(132 + v), (uint8_t)(130 + v), (uint8_t)(128 + v), 255);
+                    int v = (int)(h % 36) - 18 + vary(tile, x, y, 5);
+                    set(tile, x, y, (uint8_t)(112 + v), (uint8_t)(106 + v), (uint8_t)(98 + v), 255);
                 }
             break;
         case TILE_CLAY:
-            fill_flat(tile, 158, 164, 178, 7);
+            fill_flat(tile, 148, 106, 78, 8);
             break;
         case TILE_STONE:
             fill_flat(tile, 130, 130, 134, 10);
