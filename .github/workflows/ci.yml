@@ -1,0 +1,27 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential libglfw3-dev pkg-config
+
+      - name: Build and test (headless)
+        run: make test
+
+      - name: Build full game
+        run: make ll
+
+      - name: Syntax check
+        run: make syntax-check

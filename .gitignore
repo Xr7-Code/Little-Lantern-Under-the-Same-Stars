@@ -1,0 +1,5 @@
+build/
+ll
+ll_test
+*.o
+*.wav
