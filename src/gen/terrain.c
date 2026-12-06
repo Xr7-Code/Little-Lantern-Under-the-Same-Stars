@@ -57,11 +57,18 @@ void terrain_column(WorldState* w, int bx, int bz, ColumnInfo* out) {
     out->river = river;
 }
 
+#define TERRAIN_SNOWLINE_SEED 0x5047u
+
+static int mountain_snowline(WorldState* w, int bx, int bz) {
+    uint32_t seed = w->seed ^ TERRAIN_SNOWLINE_SEED;
+    return 118 + (int)(noise_hash2(seed, bx >> 3, bz >> 3) % 9) - 4;
+}
+
 static Material top_block_for(const ColumnInfo* ci, WorldState* w, int bx, int bz) {
     uint32_t seed = w->seed ^ TERRAIN_SEED_PATCH;
     if (ci->biome == BIOME_SNOW) return MAT_SNOW;
     if (ci->biome == BIOME_MOUNTAIN) {
-        if (ci->height > 135) return MAT_SNOW;
+        if (ci->height >= mountain_snowline(w, bx, bz)) return MAT_SNOW;
         if (noise_hash2(seed, bx, bz) % 11 == 0) return MAT_MOSS_STONE;
         if (noise_hash2(seed, bx + 7, bz - 3) % 13 == 0) return MAT_GRAVEL;
         return MAT_STONE;
@@ -95,8 +102,22 @@ void terrain_generate_chunk(WorldState* w, WorldChunk* c) {
                 if (by == ci->height) {
                     m = top_block_for(ci, w, wbx, wbz);
                 } else if (by >= ci->height - 3) {
-                    m = (ci->biome == BIOME_BEACH || ci->biome == BIOME_SNOW) ? MAT_SAND : MAT_DIRT;
-                    if (ci->biome == BIOME_MOUNTAIN) m = MAT_STONE;
+                    int depth = ci->height - by;
+                    uint32_t hsh = noise_hash2(w->seed ^ TERRAIN_SNOWLINE_SEED ^ 0xB10Cu,
+                                               wbx * 7 + by, wbz * 11 - by);
+                    if (ci->biome == BIOME_MOUNTAIN && ci->height >= mountain_snowline(w, wbx, wbz)) {
+                        m = MAT_STONE;
+                        if (depth == 1 && hsh % 5 < 3) m = MAT_SNOW;
+                        else if (depth == 2 && hsh % 9 < 2) m = MAT_SNOW;
+                    } else if (ci->biome == BIOME_SNOW) {
+                        m = MAT_DIRT;
+                        if (depth == 1 && hsh % 5 < 3) m = MAT_SNOW;
+                        else if (depth == 2 && hsh % 9 < 2) m = MAT_SNOW;
+                    } else if (ci->biome == BIOME_BEACH) {
+                        m = MAT_SAND;
+                    } else {
+                        m = MAT_DIRT;
+                    }
                 } else if (by < 18) {
                     m = MAT_DEEP_STONE;
                 } else {

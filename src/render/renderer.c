@@ -71,11 +71,22 @@ static const char* k_sky_fs =
     "  float t = clamp(dir.y * 0.5 + 0.5, 0.0, 1.0);\n"
     "  vec3 col = mix(horizon, zenith, pow(t, 0.7));\n"
     "  float sd = max(dot(dir, uSunDir), 0.0);\n"
-    "  col += vec3(1.0, 0.92, 0.75) * (pow(sd, 900.0) * 3.0 + pow(sd, 12.0) * 0.16) * mix(0.15, 1.0, uDayLight);\n"
+    "  col += vec3(1.0, 0.92, 0.75) * (pow(sd, 900.0) * 2.0 + pow(sd, 12.0) * 0.16) * mix(0.15, 1.0, uDayLight);\n"
+    "  float sun_disc = smoothstep(0.9986, 0.9991, sd);\n"
+    "  col += vec3(1.0, 0.93, 0.70) * sun_disc * mix(0.35, 1.0, uDayLight) * (1.0 - uWeather * 0.85);\n"
+    "  float md = max(dot(dir, -uSunDir), 0.0);\n"
+    "  float moon_disc = smoothstep(0.9988, 0.9993, md);\n"
+    "  float moon_crater = 0.85 + 0.15 * hash13(floor(dir * 160.0));\n"
+    "  col += vec3(0.86, 0.89, 0.96) * moon_disc * moon_crater * mix(1.0, 0.18, uDayLight) * (1.0 - uWeather * 0.8);\n"
+    "  col += vec3(0.55, 0.60, 0.80) * pow(md, 40.0) * 0.08 * (1.0 - uDayLight);\n"
     "  if (uDayLight < 0.45 && dir.y > 0.02) {\n"
     "    vec3 cell = floor(dir * 90.0);\n"
     "    float s = hash13(cell);\n"
-    "    if (s > 0.9965) col += vec3(0.9, 0.93, 1.0) * (0.55 * (1.0 - uDayLight * 2.0));\n"
+    "    if (s > 0.9965) {\n"
+    "      vec3 f = fract(dir * 90.0) - 0.5;\n"
+    "      if (max(abs(f.x), max(abs(f.y), abs(f.z))) < 0.17)\n"
+    "        col += vec3(0.9, 0.93, 1.0) * (0.70 * (1.0 - uDayLight * 2.0));\n"
+    "    }\n"
     "  }\n"
     "  col = mix(col, mix(horizon, vec3(0.55,0.58,0.62), 0.5), uWeather * 0.55 * (1.0 - abs(dir.y)));\n"
     "  FragColor = vec4(col, 1.0);\n"
@@ -411,7 +422,7 @@ void renderer_render(Renderer* r, GameState* g, int width, int height) {
     vec3 eye = game_player_eye(g);
     float day = ll_clampf(sinf(g->time_of_day * LL_PI * 2.0f - LL_PI * 0.5f) * 1.6f + 0.5f, 0.0f, 1.0f);
     float weather = g->weather.type == WEATHER_CLEAR ? 0.0f : (g->weather.type == WEATHER_OVERCAST ? 0.4f : 1.0f);
-    vec3 sun = (vec3){sinf(g->time_of_day * LL_TAU), cosf(g->time_of_day * LL_TAU), 0.25f};
+    vec3 sun = (vec3){sinf(g->time_of_day * LL_TAU), -cosf(g->time_of_day * LL_TAU), 0.25f};
     sun = vec3_norm(sun);
     vec3 fog_day = {0.72f, 0.80f, 0.88f};
     vec3 fog_night = {0.05f, 0.06f, 0.10f};
