@@ -5,6 +5,7 @@
 #include "../src/gen/terrain.h"
 #include "../src/gen/trees.h"
 #include "../src/render/mesh.h"
+#include "../src/render/atlas.h"
 #include "../src/game/game.h"
 #include "../src/audio/audio.h"
 
@@ -148,6 +149,69 @@ int main(void) {
     mesh_buffer_free(&mesh.opaque);
     mesh_buffer_free(&mesh.cutout);
     mesh_buffer_free(&mesh.water);
+
+    uint32_t* atlas = atlas_generate();
+    int white_speckles = 0;
+    for (int t = 0; t < TILE_ATLAS_COUNT; t++) {
+        if (t == TILE_WHITE) continue;
+        int tx = (t % ATLAS_TILES_PER_SIDE) * ATLAS_TILE_PX;
+        int ty = (t / ATLAS_TILES_PER_SIDE) * ATLAS_TILE_PX;
+        for (int y = 0; y < ATLAS_TILE_PX; y++)
+            for (int x = 0; x < ATLAS_TILE_PX; x++) {
+                uint32_t px2 = atlas[(ty + y) * ATLAS_SIZE_PX + tx + x];
+                int r = px2 & 0xFF, g2 = (px2 >> 8) & 0xFF, b2 = (px2 >> 16) & 0xFF, a2 = (px2 >> 24) & 0xFF;
+                if (a2 > 128 && r >= 250 && g2 >= 250 && b2 >= 250) white_speckles++;
+            }
+    }
+    free(atlas);
+    CHECK(white_speckles == 0, "atlas has no white speckles");
+
+    WorldState* w4 = world_create(5);
+    for (int x = 0; x < 8; x++)
+        for (int z = 0; z < 8; z++) {
+            for (int by = 0; by <= 10; by++) world_fill_big(w4, x, by, z, MAT_STONE);
+            for (int by = 11; by <= 120; by++) world_fill_big(w4, x, by, z, MAT_AIR);
+        }
+    for (int by = 11; by <= 14; by++) world_fill_big(w4, 4, by, 4, MAT_STONE);
+    WorldChunk* c4 = world_chunk(w4, 0, 0, false);
+    CHECK(c4 != NULL, "pillar chunk exists");
+    if (c4) chunk_light_compute(c4);
+    if (c4) {
+        ChunkMesh m4;
+        mesh_buffer_init(&m4.opaque);
+        mesh_buffer_init(&m4.cutout);
+        mesh_buffer_init(&m4.water);
+        build_chunk_mesh(w4, c4, &m4);
+        float near_min = 1.0f, far_min = 1.0f;
+        for (int i = 0; i + 5 < m4.opaque.index_count; i += 6) {
+            uint32_t base = m4.opaque.indices[i];
+            for (int k = 1; k < 6; k++)
+                if (m4.opaque.indices[i + k] < base) base = m4.opaque.indices[i + k];
+            float ys[4], mins = 2.0f;
+            bool top = true;
+            for (int k = 0; k < 4; k++) {
+                float* v = &m4.opaque.vertices[(base + (uint32_t)k) * 6];
+                ys[k] = v[1];
+                if (v[5] < mins) mins = v[5];
+            }
+            for (int k = 1; k < 4; k++)
+                if (fabsf(ys[k] - ys[0]) > 0.001f) top = false;
+            if (!top || ys[0] != 22.0f) continue;
+            float x0 = m4.opaque.vertices[base * 6 + 0];
+            float z0 = m4.opaque.vertices[base * 6 + 2];
+            int fx = (int)(x0 / 2.0f), fz = (int)(z0 / 2.0f);
+            int dxp = fx - 4, dzp = fz - 4;
+            if (dxp * dxp + dzp * dzp <= 2 && mins < near_min) near_min = mins;
+            if (fx <= 2 && fz <= 2 && mins < far_min) far_min = mins;
+        }
+        printf("INFO: ao near=%.2f far=%.2f\n", near_min, far_min);
+        CHECK(near_min < 0.95f, "ambient occlusion darkens pillar base");
+        CHECK(far_min > 0.99f, "open ground keeps full brightness");
+        mesh_buffer_free(&m4.opaque);
+        mesh_buffer_free(&m4.cutout);
+        mesh_buffer_free(&m4.water);
+    }
+    world_destroy(w4);
 
     printf("\n%s (%d failures)\n", g_failures == 0 ? "ALL TESTS PASSED" : "TESTS FAILED", g_failures);
     return g_failures == 0 ? 0 : 1;

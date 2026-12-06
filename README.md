@@ -15,11 +15,15 @@ und ein Dual-Mode-Bausystem (2x2x2 grob / 1x1x1 fein) mit einheitlichem 8x8/4x4-
 - **Feste Bäume**: Eiche, Kiefer/Tanne, Birke, Apfelbaum – abstandskontrolliert mit Hang- und Untergrundprüfung
 - **Textursystem**: vollprozeduraler 8x8-Atlas, Sub-Blöcke greifen auf das passende 4x4-Viertel der
   8x8-Seitentextur zu; Laub mit Alpha-Scissoring (kein Sortieren nötig)
-- **Licht**: Sonnenlicht-Spalten + Flood-Fill, Fackeln/Laternen/Glut als Lichtquellen
+- **Licht**: Sonnenlicht-Spalten + Flood-Fill, Fackeln/Laternen/Glut als Lichtquellen,
+  Ambient Occlusion an Kanten und Ecken, warmes Tageslicht und kühles Nachtambiente
+- **Atmosphäre & UI**: dunkle Vignette, Kälte-Frost-Vignette, Fadenkreuz, Hotbar mit Blocknamen,
+  Kälteanzeige, Uhrzeit und Wetteranzeige
 - **Spieler**: Physik, Kollision, Schwimmen, Flugmodus (Debug), Kälte-Vignette mit wärmenden Feuerstellen
 - **Fuchs-Begleiter** mit Zustandsautomaten (Folgen, Sitzen, Schlafen, Spielen, Schutz suchen, Hunger)
 - **Waldwächter** mit Agitationswert: rücksichtsloser Kahlschlag macht sie unruhig und sie drängen zurück
-- **Wetter** (Klar → Bedeckt → Regen/Schneefall) mit weichem Übergang, Nebel und Kälte-Einfluss
+- **Wetter** (Klar → Bedeckt → Regen/Schneefall – Schneefall in kalten Biomen) mit weichem Übergang,
+  Nebel und Kälte-Einfluss; saubere Schneegrenze an Bergen ohne gefleckte Übergänge
 - **Dynamische Musik** (prozedurale Piano-artige Synthese) mit Tag/Nacht- und Wetter-Crossfade + Regenrauschen
 - **HUD**: Hotbar mit Block-Vorschau und Stückzahl, Modus-/Zeitanzeige, Hinweistexte, prozeduraler 3x5-Font
 

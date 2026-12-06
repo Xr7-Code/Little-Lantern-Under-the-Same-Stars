@@ -36,7 +36,7 @@ static void buf_reserve(MeshBuffer* b, int extra_verts, int extra_indices) {
     }
 }
 
-void emit_quad(MeshBuffer* b, const float p[4][3], const float uv[4][2], float shade) {
+void emit_quad_shades(MeshBuffer* b, const float p[4][3], const float uv[4][2], const float shade[4]) {
     buf_reserve(b, 4, 6);
     int base = b->vertex_count;
     for (int i = 0; i < 4; i++) {
@@ -46,17 +46,31 @@ void emit_quad(MeshBuffer* b, const float p[4][3], const float uv[4][2], float s
         v[2] = p[i][2];
         v[3] = uv[i][0];
         v[4] = uv[i][1];
-        v[5] = shade;
+        v[5] = shade[i];
     }
     uint32_t* idx = &b->indices[b->index_count];
-    idx[0] = (uint32_t)base;
-    idx[1] = (uint32_t)base + 1;
-    idx[2] = (uint32_t)base + 2;
-    idx[3] = (uint32_t)base;
-    idx[4] = (uint32_t)base + 2;
-    idx[5] = (uint32_t)base + 3;
+    if (shade[0] + shade[2] > shade[1] + shade[3]) {
+        idx[0] = (uint32_t)base + 1;
+        idx[1] = (uint32_t)base + 2;
+        idx[2] = (uint32_t)base + 3;
+        idx[3] = (uint32_t)base + 1;
+        idx[4] = (uint32_t)base + 3;
+        idx[5] = (uint32_t)base;
+    } else {
+        idx[0] = (uint32_t)base;
+        idx[1] = (uint32_t)base + 1;
+        idx[2] = (uint32_t)base + 2;
+        idx[3] = (uint32_t)base;
+        idx[4] = (uint32_t)base + 2;
+        idx[5] = (uint32_t)base + 3;
+    }
     b->vertex_count += 4;
     b->index_count += 6;
+}
+
+void emit_quad(MeshBuffer* b, const float p[4][3], const float uv[4][2], float shade) {
+    float s[4] = {shade, shade, shade, shade};
+    emit_quad_shades(b, p, uv, s);
 }
 
 typedef struct {
@@ -92,6 +106,41 @@ static const int k_face_normal[6][3] = {
     {1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1},
 };
 static const float k_face_shade[6] = {0.74f, 0.74f, 1.0f, 0.45f, 0.86f, 0.86f};
+static const float k_ao_mult[4] = {0.52f, 0.72f, 0.87f, 1.0f};
+
+static void face_ao(MeshCtx* ctx, int face, const int base[3], int size, const float p[4][3], float ao_out[4]) {
+    const int* n = k_face_normal[face];
+    int t1 = n[0] == 0 ? 0 : 1;
+    int t2 = n[2] == 0 ? 2 : 1;
+    int ta[2] = {t1, t2};
+    int pn[3] = {base[0], base[1], base[2]};
+    for (int a = 0; a < 3; a++)
+        if (n[a] != 0) pn[a] = n[a] > 0 ? base[a] + size : base[a] - 1;
+    for (int vi = 0; vi < 4; vi++) {
+        int q[2], ina[2];
+        for (int k = 0; k < 2; k++) {
+            int a = ta[k];
+            int cpos = (int)p[vi][a];
+            int o = cpos > base[a] + size / 2 ? 1 : -1;
+            ina[k] = o > 0 ? base[a] + size - 1 : base[a];
+            q[k] = o > 0 ? base[a] + size : base[a] - 1;
+        }
+        int s1[3] = {pn[0], pn[1], pn[2]};
+        int s2[3] = {pn[0], pn[1], pn[2]};
+        int sc[3] = {pn[0], pn[1], pn[2]};
+        s1[ta[0]] = q[0];
+        s1[ta[1]] = ina[1];
+        s2[ta[0]] = ina[0];
+        s2[ta[1]] = q[1];
+        sc[ta[0]] = q[0];
+        sc[ta[1]] = q[1];
+        bool b1 = mat_is_opaque(sub_at(ctx, s1[0], s1[1], s1[2]));
+        bool b2 = mat_is_opaque(sub_at(ctx, s2[0], s2[1], s2[2]));
+        bool bc = mat_is_opaque(sub_at(ctx, sc[0], sc[1], sc[2]));
+        int level = (b1 && b2) ? 0 : 3 - (int)(b1 + b2 + bc);
+        ao_out[vi] = k_ao_mult[level];
+    }
+}
 
 static void face_corners(int face, int sx, int sy, int sz, float size, float p[4][3]) {
     float x0 = (float)sx, y0 = (float)sy, z0 = (float)sz;
@@ -224,6 +273,9 @@ void build_chunk_mesh(WorldState* w, WorldChunk* c, ChunkMesh* out) {
                                               : g_blocks[m2].tile_side;
                         float p[4][3], uv[4][2];
                         face_corners(face, bx * 2, by * 2, bz * 2, 2.0f, p);
+                        float ao[4];
+                        int ao_base[3] = {bx * 2, by * 2, bz * 2};
+                        face_ao(&ctx, face, ao_base, 2, p, ao);
                         float ox = (float)(c->cx * CHUNK_BX * SUB_PER_BIG);
                         float oz = (float)(c->cz * CHUNK_BZ * SUB_PER_BIG);
                         for (int i = 0; i < 4; i++) {
@@ -233,12 +285,11 @@ void build_chunk_mesh(WorldState* w, WorldChunk* c, ChunkMesh* out) {
                         if (mat_is_liquid(m2) && face == 2) {
                             for (int i = 0; i < 4; i++) p[i][1] -= 0.15f;
                         }
-                        if (mat_is_cutout(m2))
-                            uv_rect(tile, 0, 0, 1, 1, uv);
-                        else
-                            uv_rect(tile, 0, 0, 1, 1, uv);
+                        uv_rect(tile, 0, 0, 1, 1, uv);
+                        float shades[4];
+                        for (int i = 0; i < 4; i++) shades[i] = shade * ao[i];
                         MeshBuffer* dst = mat_is_liquid(m2) ? &out->water : (mat_is_cutout(m2) ? &out->cutout : &out->opaque);
-                        emit_quad(dst, p, uv, shade);
+                        emit_quad_shades(dst, p, uv, shades);
                         continue;
                     }
 
@@ -279,6 +330,9 @@ void build_chunk_mesh(WorldState* w, WorldChunk* c, ChunkMesh* out) {
                                               : g_blocks[m].tile_side;
                         float p[4][3], uv[4][2];
                         face_corners(face, sx, sy, sz, 1.0f, p);
+                        float ao[4];
+                        int ao_base[3] = {sx, sy, sz};
+                        face_ao(&ctx, face, ao_base, 1, p, ao);
                         float ox = (float)(c->cx * CHUNK_BX * SUB_PER_BIG);
                         float oz = (float)(c->cz * CHUNK_BZ * SUB_PER_BIG);
                         for (int i = 0; i < 4; i++) {
@@ -295,8 +349,10 @@ void build_chunk_mesh(WorldState* w, WorldChunk* c, ChunkMesh* out) {
                             quadrant_for_face(face, s_off[s][0], s_off[s][1], s_off[s][2], &u0, &v0);
                             uv_rect(tile, u0, v0, u0 + 0.5f, v0 + 0.5f, uv);
                         }
+                        float shades[4];
+                        for (int i = 0; i < 4; i++) shades[i] = shade * ao[i];
                         MeshBuffer* dst = mat_is_liquid(m) ? &out->water : (mat_is_cutout(m) ? &out->cutout : &out->opaque);
-                        emit_quad(dst, p, uv, shade);
+                        emit_quad_shades(dst, p, uv, shades);
                     }
                 }
             }

@@ -2,6 +2,7 @@
 #include "gl_loader.h"
 #include "atlas.h"
 #include "../platform/platform.h"
+#include <ctype.h>
 #include <stdio.h>
 
 static const char* k_world_vs =
@@ -33,7 +34,9 @@ static const char* k_world_fs =
     "  if (uCutout > 0.5 && tex.a < 0.5) discard;\n"
     "  float glow = max(vShade - 1.0, 0.0);\n"
     "  vec3 col = tex.rgb * min(vShade, 1.5);\n"
-    "  vec3 lit = col * mix(vec3(0.30,0.35,0.48), vec3(1.0), uDayLight);\n"
+    "  vec3 night_amb = vec3(0.34, 0.40, 0.58);\n"
+    "  vec3 day_sun = vec3(1.10, 1.02, 0.90);\n"
+    "  vec3 lit = col * mix(night_amb, day_sun, uDayLight);\n"
     "  lit += tex.rgb * glow;\n"
     "  float dist = length(vWorld - uCamPos);\n"
     "  float fog = clamp(dist / uFogDist, 0.0, 1.0);\n"
@@ -122,11 +125,12 @@ static const char* k_vignette_fs =
     "in vec2 vNDC;\n"
     "out vec4 FragColor;\n"
     "void main(){\n"
-    "  float r = length(vNDC * vec2(1.0, 0.82));\n"
-    "  float edge = smoothstep(0.55, 1.45, r);\n"
-    "  vec3 frost = vec3(0.80, 0.88, 0.98);\n"
-    "  float a = edge * uColdness * 0.75;\n"
-    "  FragColor = vec4(frost, a);\n"
+    "  float r = length(vNDC * vec2(1.0, 0.85));\n"
+    "  float dark = smoothstep(0.66, 1.65, r) * 0.42;\n"
+    "  float frost = smoothstep(0.40, 1.45, r) * uColdness * 0.72;\n"
+    "  float a = max(dark, frost);\n"
+    "  vec3 col = a > 0.001 ? vec3(0.82, 0.89, 0.99) * (frost / (dark + frost)) : vec3(0.0);\n"
+    "  FragColor = vec4(col, a);\n"
     "}";
 
 typedef struct {
@@ -336,30 +340,75 @@ static void build_entities(Renderer* r, GameState* g) {
     float wag = sinf(f->tail_wag) * 0.25f;
     float body_h = f->curled ? 0.45f : 0.55f;
     float ear = 1.0f - f->ear_drop;
-    push_box(mb, vec3_add(f->pos, (vec3){0, body_h, 0}), 0.55f, body_h, 0.32f, f->yaw, TILE_FOX_ORANGE, 1.0f);
-    push_box(mb, vec3_add(f->pos, (vec3){0, body_h * 0.7f, 0}), 0.5f, body_h * 0.45f, 0.28f, f->yaw, TILE_FOX_CREAM, 1.0f);
-    if (!f->curled) {
-        vec3 head = vec3_add(f->pos, (vec3){sinf(f->yaw) * 0.55f, body_h + 0.25f, cosf(f->yaw) * 0.55f});
-        push_box(mb, head, 0.24f, 0.22f, 0.24f, f->yaw, TILE_FOX_ORANGE, 1.05f);
-        push_box(mb, vec3_add(head, (vec3){0, 0.22f, 0}), 0.06f, 0.12f * ear, 0.10f, f->yaw, TILE_FOX_DARK, 1.0f);
-        vec3 tail = vec3_add(f->pos, (vec3){-sinf(f->yaw) * 0.65f + wag * 0.3f, body_h + 0.2f, -cosf(f->yaw) * 0.65f});
-        push_box(mb, tail, 0.12f, 0.12f, 0.34f, f->yaw + wag, TILE_FOX_CREAM, 1.0f);
+    vec3 fwd = {-sinf(f->yaw), 0.0f, cosf(f->yaw)};
+    vec3 rgtd = {-cosf(f->yaw), 0.0f, -sinf(f->yaw)};
+
+    if (f->curled) {
+        vec3 c = vec3_add(f->pos, (vec3){0, body_h, 0});
+        push_box(mb, c, 0.42f, body_h, 0.42f, f->yaw, TILE_FOX_ORANGE, 1.0f);
+        push_box(mb, vec3_add(f->pos, (vec3){fwd.x * 0.18f, body_h * 0.8f, fwd.z * 0.18f}),
+                 0.28f, body_h * 0.55f, 0.30f, f->yaw, TILE_FOX_CREAM, 1.0f);
+        vec3 tail = vec3_add(f->pos, (vec3){-fwd.x * 0.42f, body_h * 0.7f, -fwd.z * 0.42f});
+        push_box(mb, tail, 0.30f, 0.16f, 0.22f, f->yaw, TILE_FOX_CREAM, 1.0f);
+    } else {
+        vec3 body = vec3_add(f->pos, (vec3){0, body_h, 0});
+        push_box(mb, body, 0.32f, body_h, 0.58f, f->yaw, TILE_FOX_ORANGE, 1.0f);
+        push_box(mb, vec3_add(f->pos, (vec3){0, body_h * 0.55f, 0}), 0.26f, body_h * 0.5f, 0.50f, f->yaw,
+                 TILE_FOX_CREAM, 1.0f);
+        vec3 head = vec3_add(f->pos, (vec3){fwd.x * 0.66f, body_h + 0.16f, fwd.z * 0.66f});
+        push_box(mb, head, 0.22f, 0.20f, 0.22f, f->yaw, TILE_FOX_ORANGE, 1.05f);
+        push_box(mb, vec3_add(head, (vec3){fwd.x * 0.20f, -0.04f, fwd.z * 0.20f}), 0.10f, 0.09f, 0.12f, f->yaw,
+                 TILE_FOX_CREAM, 1.05f);
+        vec3 ear_l = vec3_add(head, (vec3){rgtd.x * -0.11f + fwd.x * 0.06f, 0.24f, rgtd.z * -0.11f + fwd.z * 0.06f});
+        vec3 ear_r = vec3_add(head, (vec3){rgtd.x * 0.11f + fwd.x * 0.06f, 0.24f, rgtd.z * 0.11f + fwd.z * 0.06f});
+        push_box(mb, ear_l, 0.06f, 0.13f * ear, 0.05f, f->yaw, TILE_FOX_DARK, 1.0f);
+        push_box(mb, ear_r, 0.06f, 0.13f * ear, 0.05f, f->yaw, TILE_FOX_DARK, 1.0f);
+        float step = sinf(f->tail_wag * 1.3f) * 0.10f;
+        vec3 legs[4];
+        legs[0] = vec3_add(f->pos, (vec3){rgtd.x * -0.20f - fwd.x * 0.30f + fwd.x * step, 0.18f,
+                                          rgtd.z * -0.20f - fwd.z * 0.30f + fwd.z * step});
+        legs[1] = vec3_add(f->pos, (vec3){rgtd.x * 0.20f - fwd.x * 0.30f - fwd.x * step, 0.18f,
+                                          rgtd.z * 0.20f - fwd.z * 0.30f - fwd.z * step});
+        legs[2] = vec3_add(f->pos, (vec3){rgtd.x * -0.20f + fwd.x * 0.30f - fwd.x * step, 0.18f,
+                                          rgtd.z * -0.20f + fwd.z * 0.30f - fwd.z * step});
+        legs[3] = vec3_add(f->pos, (vec3){rgtd.x * 0.20f + fwd.x * 0.30f + fwd.x * step, 0.18f,
+                                          rgtd.z * 0.20f + fwd.z * 0.30f + fwd.z * step});
+        for (int i = 0; i < 4; i++) push_box(mb, legs[i], 0.08f, 0.20f, 0.08f, f->yaw, TILE_FOX_ORANGE, 0.85f);
+        vec3 tail = vec3_add(f->pos, (vec3){-fwd.x * 0.72f + rgtd.x * wag * 0.18f, body_h + 0.16f,
+                                            -fwd.z * 0.72f + rgtd.z * wag * 0.18f});
+        push_box(mb, tail, 0.13f, 0.13f, 0.36f, f->yaw + wag * 0.4f, TILE_FOX_CREAM, 1.0f);
     }
 
     for (int i = 0; i < g->guardian_count; i++) {
         ForestGuardian* gd = &g->guardians[i];
         vec3 base = gd->pos;
+        vec3 gfw = {-sinf(gd->yaw), 0.0f, cosf(gd->yaw)};
+        vec3 grt = {-cosf(gd->yaw), 0.0f, -sinf(gd->yaw)};
         push_box(mb, vec3_add(base, (vec3){0, 1.6f, 0}), 0.7f, 1.3f, 0.45f, gd->yaw, TILE_GUARDIAN_WOOD, 1.0f);
         push_box(mb, vec3_add(base, (vec3){0, 2.55f, 0}), 0.6f, 0.25f, 0.4f, gd->yaw, TILE_GUARDIAN_MOSS, 1.0f);
-        vec3 head = vec3_add(base, (vec3){sinf(gd->yaw) * 0.25f, 3.35f, cosf(gd->yaw) * 0.25f});
+        push_box(mb, vec3_add(base, (vec3){grt.x * -0.78f, 1.7f, grt.z * -0.78f}), 0.12f, 0.9f, 0.12f, gd->yaw,
+                 TILE_GUARDIAN_WOOD, 0.9f);
+        push_box(mb, vec3_add(base, (vec3){grt.x * 0.78f, 1.7f, grt.z * 0.78f}), 0.12f, 0.9f, 0.12f, gd->yaw,
+                 TILE_GUARDIAN_WOOD, 0.9f);
+        push_box(mb, vec3_add(base, (vec3){grt.x * -0.34f, 0.35f, grt.z * -0.34f}), 0.16f, 0.4f, 0.16f, gd->yaw,
+                 TILE_GUARDIAN_MOSS, 0.9f);
+        push_box(mb, vec3_add(base, (vec3){grt.x * 0.34f, 0.35f, grt.z * 0.34f}), 0.16f, 0.4f, 0.16f, gd->yaw,
+                 TILE_GUARDIAN_MOSS, 0.9f);
+        vec3 head = vec3_add(base, (vec3){gfw.x * 0.25f, 3.35f, gfw.z * 0.25f});
         push_box(mb, head, 0.3f, 0.3f, 0.28f, gd->yaw, TILE_GUARDIAN_BONE, 1.05f);
         float glow = 0.8f + 0.6f * gd->agitation;
-        vec3 eye_l = vec3_add(head, (vec3){-sinf(gd->yaw + 1.57f) * 0.18f, 0.05f, -cosf(gd->yaw + 1.57f) * 0.18f});
-        vec3 eye_r = vec3_add(head, (vec3){sinf(gd->yaw + 1.57f) * 0.18f, 0.05f, cosf(gd->yaw + 1.57f) * 0.18f});
+        vec3 eye_l = vec3_add(head, (vec3){grt.x * -0.14f + gfw.x * 0.24f, 0.05f, grt.z * -0.14f + gfw.z * 0.24f});
+        vec3 eye_r = vec3_add(head, (vec3){grt.x * 0.14f + gfw.x * 0.24f, 0.05f, grt.z * 0.14f + gfw.z * 0.24f});
         push_box(mb, eye_l, 0.05f, 0.05f, 0.05f, gd->yaw, TILE_GUARDIAN_GLOW, glow + 1.0f);
         push_box(mb, eye_r, 0.05f, 0.05f, 0.05f, gd->yaw, TILE_GUARDIAN_GLOW, glow + 1.0f);
-        push_box(mb, vec3_add(head, (vec3){-0.22f, 0.55f, 0}), 0.04f, 0.3f, 0.04f, gd->yaw, TILE_GUARDIAN_BONE, 1.0f);
-        push_box(mb, vec3_add(head, (vec3){0.22f, 0.55f, 0}), 0.04f, 0.3f, 0.04f, gd->yaw, TILE_GUARDIAN_BONE, 1.0f);
+        vec3 antler_l0 = vec3_add(head, (vec3){grt.x * -0.22f + gfw.x * 0.10f, 0.42f, grt.z * -0.22f + gfw.z * 0.10f});
+        vec3 antler_r0 = vec3_add(head, (vec3){grt.x * 0.22f + gfw.x * 0.10f, 0.42f, grt.z * 0.22f + gfw.z * 0.10f});
+        push_box(mb, antler_l0, 0.04f, 0.34f, 0.04f, gd->yaw, TILE_GUARDIAN_BONE, 1.0f);
+        push_box(mb, antler_r0, 0.04f, 0.34f, 0.04f, gd->yaw, TILE_GUARDIAN_BONE, 1.0f);
+        vec3 antler_l1 = vec3_add(antler_l0, (vec3){grt.x * -0.14f + gfw.x * 0.08f, 0.30f, grt.z * -0.14f + gfw.z * 0.08f});
+        vec3 antler_r1 = vec3_add(antler_r0, (vec3){grt.x * 0.14f + gfw.x * 0.08f, 0.30f, grt.z * 0.14f + gfw.z * 0.08f});
+        push_box(mb, antler_l1, 0.03f, 0.20f, 0.03f, gd->yaw, TILE_GUARDIAN_BONE, 1.0f);
+        push_box(mb, antler_r1, 0.03f, 0.20f, 0.03f, gd->yaw, TILE_GUARDIAN_BONE, 1.0f);
     }
 }
 
@@ -370,10 +419,18 @@ static void hud_quad(MeshBuffer* mb, float x, float y, float w, float h, int til
     emit_quad(mb, p, uv, shade);
 }
 
+static void hud_text(MeshBuffer* mb, const char* text, float x, float y, float scale, float shade) {
+    for (int c = 0; text[c] && c < 160; c++) {
+        int t = font_glyph_tile(text[c]);
+        if (t >= 0) hud_quad(mb, x + (float)c * 8.0f * scale, y, 8.0f * scale, 11.0f * scale, t, shade);
+    }
+}
+
 static void build_hud(Renderer* r, GameState* g, int width, int height) {
     MeshBuffer* mb = &r->escratch;
     mesh_buffer_reset(mb);
     float scale = (float)height / 720.0f;
+    PlayerState* p = &g->player;
 
     for (int i = 0; i < INVENTORY_SLOTS; i++) {
         float x = (float)width * 0.5f - 4.5f * 44.0f * scale + (float)i * 44.0f * scale;
@@ -393,25 +450,43 @@ static void build_hud(Renderer* r, GameState* g, int width, int height) {
         if (i == g->player.selected) hud_quad(mb, x - 2.0f * scale, y - 2.0f * scale, 44.0f * scale, 44.0f * scale, TILE_WHITE, 0.25f);
     }
 
+    const char* sel_name = "LEER";
+    Material sel = inventory_selected(&g->inventory, g->player.selected);
+    if (sel != MAT_AIR && g->inventory.slots[g->player.selected].count > 0) sel_name = g_blocks[sel].name;
+    char sel_upper[24];
+    for (int c = 0; sel_name[c] && c < 23; c++) sel_upper[c] = (char)toupper((unsigned char)sel_name[c]);
+    sel_upper[strlen(sel_name) < 23 ? strlen(sel_name) : 23] = 0;
+    hud_text(mb, sel_upper, (float)width * 0.5f - 4.5f * 44.0f * scale, 58.0f * scale, scale, 1.15f);
+
+    float cx = (float)width * 0.5f, cy = (float)height * 0.5f;
+    float cs = 7.0f * scale;
+    hud_quad(mb, cx - cs - 1.0f * scale, cy - 1.5f * scale, 2.0f * (cs + 1.0f * scale), 3.0f * scale, TILE_FOX_DARK, 0.55f);
+    hud_quad(mb, cx - 1.5f * scale, cy - cs - 1.0f * scale, 3.0f * scale, 2.0f * (cs + 1.0f * scale), TILE_FOX_DARK, 0.55f);
+    hud_quad(mb, cx - cs, cy - 1.0f * scale, 2.0f * cs, 2.0f * scale, TILE_WHITE, 0.42f);
+    hud_quad(mb, cx - 1.0f * scale, cy - cs, 2.0f * scale, 2.0f * cs, TILE_WHITE, 0.42f);
+
+    if (p->coldness > 0.02f) {
+        float bx = 12.0f, by = (float)height - 74.0f * scale;
+        float bw = 130.0f * scale, bh = 8.0f * scale;
+        hud_quad(mb, bx - 1.0f, by - 1.0f, bw + 2.0f, bh + 2.0f, TILE_FOX_DARK, 0.55f);
+        hud_quad(mb, bx, by, bw * ll_clampf(p->coldness, 0.0f, 1.0f), bh, TILE_ICE, 1.05f);
+        hud_text(mb, "KAELTE", bx, by - 13.0f * scale, scale * 0.75f, 0.9f);
+    }
+
     char line[160];
     int hours = (int)(g->time_of_day * 24.0f);
     int mins = (int)((g->time_of_day * 24.0f - (float)hours) * 60.0f);
+    const char* wname = g->weather.type == WEATHER_CLEAR     ? "KLAR"
+                        : g->weather.type == WEATHER_OVERCAST ? "BEDECKT"
+                        : g->weather.type == WEATHER_RAIN     ? "REGEN"
+                                                             : "SCHNEEFALL";
     snprintf(line, sizeof(line), "LITTLE LANTERN - UNDER THE SAME STARS");
-    for (int c = 0; line[c]; c++) {
-        int t = font_glyph_tile(line[c]);
-        if (t >= 0) hud_quad(mb, 12.0f + (float)c * 8.0f * scale, (float)height - 30.0f * scale, 8.0f * scale, 11.0f * scale, t, 1.1f);
-    }
-    snprintf(line, sizeof(line), "MODUS %s   ZEIT %02d:%02d   MAUSRAD: MODUS WECHSELN   F: FUCHS FUETTERN",
-             g->player.build_1x1x1 ? "1X1X1" : "2X2X2", hours, mins);
-    for (int c = 0; line[c]; c++) {
-        int t = font_glyph_tile(line[c]);
-        if (t >= 0) hud_quad(mb, 12.0f + (float)c * 8.0f * scale, (float)height - 44.0f * scale, 8.0f * scale, 11.0f * scale, t, 1.0f);
-    }
+    hud_text(mb, line, 12.0f, (float)height - 30.0f * scale, scale, 1.1f);
+    snprintf(line, sizeof(line), "MODUS %s   ZEIT %02d:%02d   WETTER %s   MAUSRAD: MODUS   F: FUCHS FUETTERN",
+             g->player.build_1x1x1 ? "1X1X1" : "2X2X2", hours, mins, wname);
+    hud_text(mb, line, 12.0f, (float)height - 44.0f * scale, scale, 1.0f);
     if (g->hint_timer > 0 && g->hint[0]) {
-        for (int c = 0; g->hint[c] && c < 110; c++) {
-            int t = font_glyph_tile(g->hint[c]);
-            if (t >= 0) hud_quad(mb, 12.0f + (float)c * 8.0f * scale, (float)height - 58.0f * scale, 8.0f * scale, 11.0f * scale, t, 1.2f);
-        }
+        hud_text(mb, g->hint, 12.0f, (float)height - 58.0f * scale, scale, 1.2f);
     }
     (void)width;
 }

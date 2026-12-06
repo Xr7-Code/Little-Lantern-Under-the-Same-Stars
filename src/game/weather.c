@@ -34,6 +34,16 @@ static bool sheltered_above(WorldState* w, const PlayerState* p) {
 }
 
 void weather_update(WeatherState* ws, PlayerState* p, WorldState* w, float dt) {
+    bool cold_biome = false;
+    int px0 = (int)floorf(p->pos.x), pz0 = (int)floorf(p->pos.z);
+    for (int y = WORLD_SUB_Y - 1; y > 0; y--) {
+        Material m = world_sub_get(w, px0, y, pz0);
+        if (m != MAT_AIR) {
+            cold_biome = (m == MAT_SNOW || m == MAT_ICE);
+            break;
+        }
+    }
+
     ws->timer -= dt;
     if (ws->timer <= 0) {
         uint32_t roll = noise_hash2(0x917Du, (int)ws->timer, (int)(ws->crossfade * 100));
@@ -42,7 +52,7 @@ void weather_update(WeatherState* ws, PlayerState* p, WorldState* w, float dt) {
                 ws->next_type = (roll % 3 == 0) ? WEATHER_OVERCAST : WEATHER_CLEAR;
                 break;
             case WEATHER_OVERCAST:
-                ws->next_type = (roll % 2 == 0) ? WEATHER_RAIN : WEATHER_CLEAR;
+                ws->next_type = (roll % 2 == 0) ? (cold_biome ? WEATHER_SNOWFALL : WEATHER_RAIN) : WEATHER_CLEAR;
                 break;
             case WEATHER_RAIN:
             case WEATHER_SNOWFALL:
@@ -56,15 +66,6 @@ void weather_update(WeatherState* ws, PlayerState* p, WorldState* w, float dt) {
     ws->crossfade = ll_clampf(ws->crossfade + dt * 0.08f, 0.0f, 1.0f);
     ws->wind = 0.4f + 0.3f * sinf(ws->timer * 0.35f);
 
-    bool cold_biome = false;
-    int px = (int)floorf(p->pos.x), pz = (int)floorf(p->pos.z);
-    for (int y = WORLD_SUB_Y - 1; y > 0; y--) {
-        Material m = world_sub_get(w, px, y, pz);
-        if (m != MAT_AIR) {
-            cold_biome = (m == MAT_SNOW || m == MAT_ICE);
-            break;
-        }
-    }
     bool night = g_time_of_day < 0.22f || g_time_of_day > 0.80f;
 
     float target_cold = 0.0f;

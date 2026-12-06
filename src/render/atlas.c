@@ -20,9 +20,9 @@ static void set(int tile, int x, int y, uint8_t r, uint8_t g, uint8_t b, uint8_t
     p->a = a;
 }
 
-static uint8_t vary(int tile, int x, int y, int amp) {
+static int vary(int tile, int x, int y, int amp) {
     uint32_t h = noise_hash3(ATLAS_SEED ^ (uint32_t)tile * 31u, x, y, tile);
-    return (uint8_t)((int)(h % (uint32_t)(amp * 2 + 1)) - amp);
+    return (int)(h % (uint32_t)(amp * 2 + 1)) - amp;
 }
 
 static void fill_flat(int tile, uint8_t r, uint8_t g, uint8_t b, int amp) {
