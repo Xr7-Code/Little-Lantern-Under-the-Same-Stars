@@ -9,7 +9,7 @@ void terrain_column(WorldState* w, int bx, int bz, ColumnInfo* out) {
 
     float hills = (noise_fbm2(seed ^ TERRAIN_SEED_H, fx * 0.014f, fz * 0.014f, 4, 2.0f, 0.5f) - 0.5f) * 2.0f;
     float mount_mask = ll_smoothstep(0.60f, 0.82f, noise_fbm2(seed ^ TERRAIN_SEED_MASK, fx * 0.0022f, fz * 0.0022f, 3, 2.0f, 0.5f));
-    float mountains = noise_ridge2(seed ^ TERRAIN_SEED_MOUNTAIN, fx * 0.007f, fz * 0.007f, 4) * 30.0f * mount_mask;
+    float mountains = noise_ridge2(seed ^ TERRAIN_SEED_MOUNTAIN, fx * 0.007f, fz * 0.007f, 4) * 110.0f * mount_mask;
     float valley = ll_smoothstep(0.62f, 0.30f, noise_fbm2(seed ^ TERRAIN_SEED_VALLEY, fx * 0.0045f, fz * 0.0045f, 3, 2.0f, 0.5f));
 
     float dcx = fx - (WORLD_CX * CHUNK_BX) * 0.5f;
@@ -61,7 +61,7 @@ static Material top_block_for(const ColumnInfo* ci, WorldState* w, int bx, int b
     uint32_t seed = w->seed ^ TERRAIN_SEED_PATCH;
     if (ci->biome == BIOME_SNOW) return MAT_SNOW;
     if (ci->biome == BIOME_MOUNTAIN) {
-        if (ci->height > 53) return MAT_SNOW;
+        if (ci->height > 135) return MAT_SNOW;
         if (noise_hash2(seed, bx, bz) % 11 == 0) return MAT_MOSS_STONE;
         if (noise_hash2(seed, bx + 7, bz - 3) % 13 == 0) return MAT_GRAVEL;
         return MAT_STONE;

@@ -420,7 +420,7 @@ void renderer_render(Renderer* r, GameState* g, int width, int height) {
     fog = vec3_add(vec3_scale(fog, 1.0f - weather * 0.5f), vec3_scale(fog_gray, weather * 0.5f));
 
     vec3 fwd = (vec3){-sinf(p->yaw) * cosf(p->pitch), sinf(p->pitch), cosf(p->yaw) * cosf(p->pitch)};
-    vec3 right = (vec3){cosf(p->yaw), 0, sinf(p->yaw)};
+    vec3 right = vec3_norm(vec3_cross(fwd, (vec3){0, 1, 0}));
     vec3 up = vec3_cross(right, fwd);
     mat4 view = mat4_look_at(eye, vec3_add(eye, fwd), (vec3){0, 1, 0});
     float aspect = (float)width / (float)height;
@@ -435,7 +435,8 @@ void renderer_render(Renderer* r, GameState* g, int width, int height) {
     llglUniform3f(r->sky_uRight, right.x, right.y, right.z);
     llglUniform3f(r->sky_uUp, up.x, up.y, up.z);
     llglUniform3f(r->sky_uFwd, fwd.x, fwd.y, fwd.z);
-    llglUniform2f(r->sky_uTanFov, 1.15f * 0.5f * aspect, 1.15f * 0.5f);
+    float tan_half = tanf(1.15f * 0.5f);
+    llglUniform2f(r->sky_uTanFov, tan_half * aspect, tan_half);
     llglUniform3f(r->sky_uSunDir, sun.x, sun.y, sun.z);
     llglUniform1f(r->sky_uDayLight, day);
     llglUniform1f(r->sky_uWeather, weather);

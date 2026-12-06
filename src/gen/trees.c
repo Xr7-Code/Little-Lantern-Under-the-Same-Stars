@@ -83,11 +83,10 @@ void tree_build(WorldState* w, int root_bx, int root_bz, int species, TreeShape*
     for (int dy = 0; dy < trunk_h; dy++) shape_add(shape, 0, dy, 0, (uint8_t)log);
 
     if (species == TREE_PINE) {
-        int layers[7] = {2, 2, 2, 1, 1, 1, 0};
         int top = trunk_h + 1;
-        for (int li = 0; li < 7; li++) {
-            int dy = top - li;
-            int r = layers[li];
+        for (int dy = trunk_h - 4; dy <= top; dy++) {
+            int from_top = top - dy;
+            int r = from_top == 0 ? 0 : (from_top <= 2 ? 1 : 2);
             for (int dx = -r; dx <= r; dx++)
                 for (int dz = -r; dz <= r; dz++) {
                     if (dx == 0 && dz == 0 && dy <= trunk_h) continue;

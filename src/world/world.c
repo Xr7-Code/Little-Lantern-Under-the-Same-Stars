@@ -79,7 +79,7 @@ uint8_t world_light_get(WorldState* w, int x, int y, int z) {
     if (y >= WORLD_SUB_Y) return 15;
     WorldChunk* c = sub_chunk(w, x, z);
     if (!c) return 15;
-    return c->blocks[(x >> 1) & (CHUNK_BX - 1)][y >> 1][(z >> 1) & (CHUNK_BZ - 1)].light_level;
+    return chunk_light_sample_sub(c, x & (CHUNK_BX * SUB_PER_BIG - 1), y, z & (CHUNK_BZ * SUB_PER_BIG - 1));
 }
 
 void world_fill_big(WorldState* w, int bx, int by, int bz, Material m) {

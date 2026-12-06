@@ -152,14 +152,14 @@ void uv_rect(int tile, float u0, float v0, float u1, float v1, float uv[4][2]) {
 }
 
 static void quadrant_for_face(int face, int sx, int sy, int sz, float* u0, float* v0) {
-    int a, b;
     switch (face) {
-        case 0: case 1: a = sy & 1; b = sz & 1; break;
-        case 2: case 3: a = sx & 1; b = sz & 1; break;
-        default: a = sx & 1; b = sy & 1; break;
+        case 0: *u0 = (float)(1 - (sz & 1)) * 0.5f; *v0 = (float)(1 - (sy & 1)) * 0.5f; break;
+        case 1: *u0 = (float)(sz & 1) * 0.5f;       *v0 = (float)(1 - (sy & 1)) * 0.5f; break;
+        case 2: *u0 = (float)(sx & 1) * 0.5f;       *v0 = (float)(1 - (sz & 1)) * 0.5f; break;
+        case 3: *u0 = (float)(sx & 1) * 0.5f;       *v0 = (float)(sz & 1) * 0.5f;       break;
+        case 4: *u0 = (float)(sx & 1) * 0.5f;       *v0 = (float)(1 - (sy & 1)) * 0.5f; break;
+        default:*u0 = (float)(1 - (sx & 1)) * 0.5f; *v0 = (float)(1 - (sy & 1)) * 0.5f; break;
     }
-    *u0 = a * 0.5f;
-    *v0 = b * 0.5f;
 }
 
 void build_chunk_mesh(WorldState* w, WorldChunk* c, ChunkMesh* out) {
@@ -189,11 +189,16 @@ void build_chunk_mesh(WorldState* w, WorldChunk* c, ChunkMesh* out) {
                     } else if (nby >= CHUNK_BY) {
                         nb_mat = MAT_AIR;
                     } else {
-                        Material probe = sub_at(&ctx, (bx * 2) + (dx > 0 ? 2 : (dx < 0 ? -1 : (dz > 0 ? 1 : 0))),
-                                                by * 2 + (dy > 0 ? 2 : (dy < 0 ? -1 : 0)),
-                                                (bz * 2) + (dz > 0 ? 2 : (dz < 0 ? -1 : (dx > 0 ? 1 : 0))));
-                        nb_mat = probe;
+                        int nx0 = bx * 2 + (dx > 0 ? 2 : (dx < 0 ? -1 : 0));
+                        int ny0 = by * 2 + (dy > 0 ? 2 : (dy < 0 ? -1 : 0));
+                        int nz0 = bz * 2 + (dz > 0 ? 2 : (dz < 0 ? -1 : 0));
+                        nb_mat = sub_at(&ctx, nx0, ny0, nz0);
                         nb_uniform = true;
+                        static const int nb_off[8][3] = {{0, 0, 0}, {1, 0, 0}, {0, 0, 1}, {1, 0, 1},
+                                                         {0, 1, 0}, {1, 1, 0}, {0, 1, 1}, {1, 1, 1}};
+                        for (int s = 1; s < 8 && nb_uniform; s++)
+                            if (sub_at(&ctx, nx0 + nb_off[s][0], ny0 + nb_off[s][1], nz0 + nb_off[s][2]) != nb_mat)
+                                nb_uniform = false;
                     }
 
                     bool draw_big = uniform && nb_uniform;

@@ -12,7 +12,7 @@
 #define LL_TAU 6.28318530717958f
 
 #define CHUNK_BX 16
-#define CHUNK_BY 64
+#define CHUNK_BY 256
 #define CHUNK_BZ 16
 #define SUB_PER_BIG 2
 #define WORLD_CX 64

@@ -6,7 +6,8 @@
 #define PLAYER_H 3.6f
 #define PLAYER_EYE 3.1f
 #define GRAVITY 40.0f
-#define JUMP_VEL 9.0f
+#define JUMP_VEL 13.5f
+#define STEP_HEIGHT 1.0f
 #define WALK_SPEED 8.6f
 #define SPRINT_SPEED 13.0f
 #define SNEAK_SPEED 3.4f
@@ -42,14 +43,28 @@ bool player_aabb_overlaps_block(const PlayerState* p, int x, int y, int z) {
            p->pos.z + PLAYER_HALF_W > (float)z && p->pos.z - PLAYER_HALF_W < (float)(z + 1);
 }
 
-static void move_axis(WorldState* w, PlayerState* p, float dx, float dy, float dz) {
+static bool try_step_up(WorldState* w, PlayerState* p, float dx, float dz) {
+    vec3 raised = p->pos;
+    raised.y += STEP_HEIGHT;
+    if (box_collides(w, raised)) return false;
+    vec3 stepped = raised;
+    stepped.x += dx;
+    stepped.z += dz;
+    if (box_collides(w, stepped)) return false;
+    p->pos = stepped;
+    return true;
+}
+
+static void move_axis(WorldState* w, PlayerState* p, float dx, float dy, float dz, bool was_ground) {
     vec3 step = p->pos;
     step.x += dx;
     if (!box_collides(w, step)) p->pos = step;
+    else if (was_ground && (dx != 0.0f || dz != 0.0f) && try_step_up(w, p, dx, 0.0f)) ;
     else p->vel.x = 0;
     step = p->pos;
     step.z += dz;
     if (!box_collides(w, step)) p->pos = step;
+    else if (was_ground && (dx != 0.0f || dz != 0.0f) && try_step_up(w, p, 0.0f, dz)) ;
     else p->vel.z = 0;
     step = p->pos;
     step.y += dy;
@@ -63,7 +78,7 @@ static void move_axis(WorldState* w, PlayerState* p, float dx, float dy, float d
 void player_update(WorldState* w, PlayerState* p, const Input* in, float dt) {
     float yaw = p->yaw;
     vec3 fwd = {-sinf(yaw), 0.0f, cosf(yaw)};
-    vec3 right = {cosf(yaw), 0.0f, sinf(yaw)};
+    vec3 right = {-cosf(yaw), 0.0f, -sinf(yaw)};
     float speed = in->sneak ? SNEAK_SPEED : (in->sprint ? SPRINT_SPEED : WALK_SPEED);
     if (p->coldness > 0.75f) speed *= 0.6f;
 
@@ -102,8 +117,9 @@ void player_update(WorldState* w, PlayerState* p, const Input* in, float dt) {
         }
     }
 
+    bool was_ground = p->on_ground;
     p->on_ground = false;
-    move_axis(w, p, p->vel.x * dt, p->vel.y * dt, p->vel.z * dt);
+    move_axis(w, p, p->vel.x * dt, p->vel.y * dt, p->vel.z * dt, was_ground);
     if (p->pos.y < -20.0f) {
         p->pos.y = (float)(WORLD_SUB_Y - 8);
         p->vel.y = 0;
