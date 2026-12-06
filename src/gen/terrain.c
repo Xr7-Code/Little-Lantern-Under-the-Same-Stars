@@ -33,12 +33,12 @@ void terrain_column(WorldState* w, int bx, int bz, ColumnInfo* out) {
 
     float temp = noise_fbm2(seed ^ TERRAIN_SEED_TEMP, fx * 0.0016f, fz * 0.0016f, 3, 2.0f, 0.5f);
     float moist = noise_fbm2(seed ^ TERRAIN_SEED_MOIST, fx * 0.0019f, fz * 0.0019f, 3, 2.0f, 0.5f);
-    temp -= (float)(h - 44) * 0.012f;
+    temp -= (float)(h - 46) * 0.005f;
     if (temp < 0.0f) temp = 0.0f;
 
     Biome biome;
     if (h <= TERRAIN_SEA_BIG + 1)
-        biome = temp < 0.32f ? BIOME_SNOW : BIOME_BEACH;
+        biome = temp < 0.24f ? BIOME_SNOW : BIOME_BEACH;
     else if (h > 47)
         biome = BIOME_MOUNTAIN;
     else if (temp < 0.30f)

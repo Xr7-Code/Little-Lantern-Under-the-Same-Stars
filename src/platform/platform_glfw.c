@@ -11,6 +11,8 @@
 struct Platform {
     GLFWwindow* window;
     float mouse_dx, mouse_dy;
+    double last_x, last_y;
+    bool cursor_init;
     int wheel_steps;
     bool keys[LL_KEY_COUNT];
     bool keys_prev[LL_KEY_COUNT];
@@ -20,9 +22,17 @@ struct Platform {
 };
 
 static void cursor_cb(GLFWwindow* win, double x, double y) {
-    (void)win;
-    (void)x;
-    (void)y;
+    Platform* p = (Platform*)glfwGetWindowUserPointer(win);
+    if (!p->cursor_init) {
+        p->last_x = x;
+        p->last_y = y;
+        p->cursor_init = true;
+        return;
+    }
+    p->mouse_dx += (float)(x - p->last_x);
+    p->mouse_dy += (float)(y - p->last_y);
+    p->last_x = x;
+    p->last_y = y;
 }
 
 static void scroll_cb(GLFWwindow* win, double xoff, double yoff) {
@@ -46,9 +56,19 @@ static int map_key(int key) {
         case GLFW_KEY_1: case GLFW_KEY_2: case GLFW_KEY_3: case GLFW_KEY_4: case GLFW_KEY_5:
         case GLFW_KEY_6: case GLFW_KEY_7: case GLFW_KEY_8: case GLFW_KEY_9:
             return LL_KEY_1 + (key - GLFW_KEY_1);
+        case GLFW_KEY_ESCAPE: return LL_KEY_ESCAPE;
         default: return -1;
     }
 }
+
+static const int k_polled_keys[] = {
+    GLFW_KEY_W, GLFW_KEY_A, GLFW_KEY_S, GLFW_KEY_D, GLFW_KEY_SPACE,
+    GLFW_KEY_LEFT_SHIFT, GLFW_KEY_LEFT_CONTROL,
+    GLFW_KEY_F, GLFW_KEY_G, GLFW_KEY_E,
+    GLFW_KEY_1, GLFW_KEY_2, GLFW_KEY_3, GLFW_KEY_4, GLFW_KEY_5,
+    GLFW_KEY_6, GLFW_KEY_7, GLFW_KEY_8, GLFW_KEY_9,
+    GLFW_KEY_ESCAPE,
+};
 
 Platform* platform_init(int width, int height, const char* title) {
     if (!glfwInit()) return NULL;
@@ -70,6 +90,9 @@ Platform* platform_init(int width, int height, const char* title) {
     glfwSetCursorPosCallback(p->window, cursor_cb);
     glfwMakeContextCurrent(p->window);
     glfwSetInputMode(p->window, GLFW_CURSOR, GLFW_CURSOR_DISABLED);
+#ifdef GLFW_RAW_MOUSE_MOTION
+    glfwSetInputMode(p->window, GLFW_RAW_MOUSE_MOTION, GLFW_TRUE);
+#endif
     glfwSwapInterval(1);
     return p;
 }
@@ -94,25 +117,15 @@ void platform_poll_events(Platform* p) {
     glfwPollEvents();
 
     for (int i = 0; i < LL_KEY_COUNT; i++) p->keys[i] = false;
-    for (int key = GLFW_KEY_SPACE; key <= GLFW_KEY_9; key++) {
-        if (glfwGetKey(p->window, key) == GLFW_PRESS) {
-            int m = map_key(key);
+    for (size_t i = 0; i < sizeof(k_polled_keys) / sizeof(k_polled_keys[0]); i++) {
+        if (glfwGetKey(p->window, k_polled_keys[i]) == GLFW_PRESS) {
+            int m = map_key(k_polled_keys[i]);
             if (m >= 0) p->keys[m] = true;
         }
     }
-    if (glfwGetKey(p->window, GLFW_KEY_LEFT_SHIFT) == GLFW_PRESS) p->keys[LL_KEY_SHIFT] = true;
-    if (glfwGetKey(p->window, GLFW_KEY_LEFT_CONTROL) == GLFW_PRESS) p->keys[LL_KEY_CTRL] = true;
 
     p->mouse[LL_MOUSE_LEFT] = glfwGetMouseButton(p->window, GLFW_MOUSE_BUTTON_LEFT) == GLFW_PRESS;
     p->mouse[LL_MOUSE_RIGHT] = glfwGetMouseButton(p->window, GLFW_MOUSE_BUTTON_RIGHT) == GLFW_PRESS;
-
-    double x, y;
-    glfwGetCursorPos(p->window, &x, &y);
-    static double last_x = 0, last_y = 0;
-    p->mouse_dx = (float)(x - last_x);
-    p->mouse_dy = (float)(y - last_y);
-    last_x = x;
-    last_y = y;
 }
 
 void platform_swap_buffers(Platform* p) {

@@ -93,9 +93,9 @@ static const int k_face_normal[6][3] = {
 };
 static const float k_face_shade[6] = {0.74f, 0.74f, 1.0f, 0.45f, 0.86f, 0.86f};
 
-static void face_corners(int face, int sx, int sy, int sz, float p[4][3]) {
+static void face_corners(int face, int sx, int sy, int sz, float size, float p[4][3]) {
     float x0 = (float)sx, y0 = (float)sy, z0 = (float)sz;
-    float x1 = x0 + 1.0f, y1 = y0 + 1.0f, z1 = z0 + 1.0f;
+    float x1 = x0 + size, y1 = y0 + size, z1 = z0 + size;
     switch (face) {
         case 0:
             p[0][0] = x1; p[0][1] = y0; p[0][2] = z1;
@@ -218,7 +218,7 @@ void build_chunk_mesh(WorldState* w, WorldChunk* c, ChunkMesh* out) {
                                   : face == 3 ? g_blocks[m2].tile_bottom
                                               : g_blocks[m2].tile_side;
                         float p[4][3], uv[4][2];
-                        face_corners(face, bx * 2, by * 2, bz * 2, p);
+                        face_corners(face, bx * 2, by * 2, bz * 2, 2.0f, p);
                         float ox = (float)(c->cx * CHUNK_BX * SUB_PER_BIG);
                         float oz = (float)(c->cz * CHUNK_BZ * SUB_PER_BIG);
                         for (int i = 0; i < 4; i++) {
@@ -273,7 +273,7 @@ void build_chunk_mesh(WorldState* w, WorldChunk* c, ChunkMesh* out) {
                                   : face == 3 ? g_blocks[m].tile_bottom
                                               : g_blocks[m].tile_side;
                         float p[4][3], uv[4][2];
-                        face_corners(face, sx, sy, sz, p);
+                        face_corners(face, sx, sy, sz, 1.0f, p);
                         float ox = (float)(c->cx * CHUNK_BX * SUB_PER_BIG);
                         float oz = (float)(c->cz * CHUNK_BZ * SUB_PER_BIG);
                         for (int i = 0; i < 4; i++) {
