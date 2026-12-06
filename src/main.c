@@ -52,6 +52,8 @@ int main(void) {
         float dt = (float)(now - last);
         last = now;
         if (dt > 0.05f) dt = 0.05f;
+
+        platform_poll_events(plt);
         if (platform_key_pressed(plt, LL_KEY_ESCAPE)) break;
 
         Input in;

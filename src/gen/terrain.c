@@ -59,14 +59,14 @@ void terrain_column(WorldState* w, int bx, int bz, ColumnInfo* out) {
 
 static Material top_block_for(const ColumnInfo* ci, WorldState* w, int bx, int bz) {
     uint32_t seed = w->seed ^ TERRAIN_SEED_PATCH;
+    if (ci->biome == BIOME_SNOW) return MAT_SNOW;
     if (ci->biome == BIOME_MOUNTAIN) {
-        if (ci->height > 53 || ci->temp < 0.18f) return MAT_SNOW;
+        if (ci->height > 53) return MAT_SNOW;
         if (noise_hash2(seed, bx, bz) % 11 == 0) return MAT_MOSS_STONE;
         if (noise_hash2(seed, bx + 7, bz - 3) % 13 == 0) return MAT_GRAVEL;
         return MAT_STONE;
     }
-    if (ci->biome == BIOME_BEACH) return ci->temp < 0.32f ? MAT_SNOW : MAT_SAND;
-    if (ci->biome == BIOME_SNOW) return MAT_SNOW;
+    if (ci->biome == BIOME_BEACH) return MAT_SAND;
     if (ci->river && ci->height <= TERRAIN_SEA_BIG) return MAT_SAND;
     if (ci->height <= TERRAIN_SEA_BIG + 1) return MAT_SAND;
     if (noise_hash2(seed ^ 0x5A5Au, bx, bz) % 23 == 0) return MAT_PATH;
