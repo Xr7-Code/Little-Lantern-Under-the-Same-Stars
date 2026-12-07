@@ -32,17 +32,10 @@ static const char* k_world_fs =
     "in vec2 vUV;\n"
     "in float vShade;\n"
     "in vec3 vWorld;\n"
-    "out vec4 FragColor;\n"
-    "void main(){\n"
-    "  vec4 tex = texture(uAtlas, vUV);\n"
-    "  if (uCutout > 0.5 && tex.a < 0.5) discard;\n"
+    "in float vFace;\n"
     "uniform float uTime;\n"
     "uniform vec3 uSunDir;\n"
     "uniform float uWaterPass;\n"
-    "in vec2 vUV;\n"
-    "in float vShade;\n"
-    "in vec3 vWorld;\n"
-    "in float vFace;\n"
     "out vec4 FragColor;\n"
     "vec3 face_normal(float f){\n"
     "  if (f < 0.5) return vec3(1,0,0);\n"
@@ -241,23 +234,40 @@ struct Renderer {
     double prev_time;
 };
 
-static GLint build_program(const char* vs, const char* fs) {
+static void print_shader_log(GLuint sh, const char* name) {
+    char log[2048];
+    GLsizei len = 0;
+    log[0] = '\0';
+    llglGetShaderInfoLog(sh, (GLsizei)sizeof(log), &len, log);
+    fprintf(stderr, "Shader-Fehler (%s):\n%s\n", name, len > 0 ? log : "keine Details");
+}
+
+static GLint build_program(const char* vs, const char* fs, const char* name) {
     GLint vs_s = llglCreateShader(GL_VERTEX_SHADER);
     llglShaderSource(vs_s, 1, &vs, NULL);
     llglCompileShader(vs_s);
     GLint ok = 0;
     llglGetShaderiv(vs_s, GL_COMPILE_STATUS, &ok);
-    if (!ok) return 0;
+    if (!ok) { print_shader_log(vs_s, name); return 0; }
     GLint fs_s = llglCreateShader(GL_FRAGMENT_SHADER);
     llglShaderSource(fs_s, 1, &fs, NULL);
     llglCompileShader(fs_s);
     llglGetShaderiv(fs_s, GL_COMPILE_STATUS, &ok);
-    if (!ok) return 0;
+    if (!ok) { print_shader_log(fs_s, name); llglDeleteShader(vs_s); return 0; }
     GLuint prog = llglCreateProgram();
     llglAttachShader(prog, vs_s);
     llglAttachShader(prog, fs_s);
     llglLinkProgram(prog);
     llglGetProgramiv(prog, GL_LINK_STATUS, &ok);
+    if (!ok) {
+        char log[2048];
+        GLsizei len = 0;
+        log[0] = '\0';
+        llglGetProgramInfoLog(prog, (GLsizei)sizeof(log), &len, log);
+        fprintf(stderr, "Link-Fehler (%s):\n%s\n", name, len > 0 ? log : "keine Details");
+    }
+    llglDeleteShader(vs_s);
+    llglDeleteShader(fs_s);
     if (!ok) return 0;
     return (GLint)prog;
 }
@@ -300,10 +310,10 @@ static void buf_upload(GLBuf* b, const MeshBuffer* mb) {
 
 Renderer* renderer_create(void) {
     Renderer* r = calloc(1, sizeof(Renderer));
-    r->world_prog = (GLuint)build_program(k_world_vs, k_world_fs);
-    r->sky_prog = (GLuint)build_program(k_sky_vs, k_sky_fs);
-    r->hud_prog = (GLuint)build_program(k_hud_vs, k_hud_fs);
-    r->vig_prog = (GLuint)build_program(k_vignette_vs, k_vignette_fs);
+    r->world_prog = (GLuint)build_program(k_world_vs, k_world_fs, "world");
+    r->sky_prog = (GLuint)build_program(k_sky_vs, k_sky_fs, "sky");
+    r->hud_prog = (GLuint)build_program(k_hud_vs, k_hud_fs, "hud");
+    r->vig_prog = (GLuint)build_program(k_vignette_vs, k_vignette_fs, "vignette");
     if (!r->world_prog || !r->sky_prog || !r->hud_prog || !r->vig_prog) {
         free(r);
         return NULL;
@@ -354,14 +364,15 @@ Renderer* renderer_create(void) {
     const float tri[6] = {-1, -1, 3, -1, -1, 3};
     MeshBuffer tmp;
     mesh_buffer_init(&tmp);
-    tmp.vertices = malloc(sizeof(float) * 6 * 3);
+    tmp.vertices = malloc(sizeof(float) * 7 * 3);
     float* v = tmp.vertices;
     for (int i = 0; i < 3; i++) {
-        v[i * 6 + 0] = tri[i * 2 + 0];
-        v[i * 6 + 1] = tri[i * 2 + 1];
-        v[i * 6 + 3] = (tri[i * 2 + 0] + 1.0f) * 0.5f;
-        v[i * 6 + 4] = (tri[i * 2 + 1] + 1.0f) * 0.5f;
-        v[i * 6 + 5] = 1.0f;
+        v[i * 7 + 0] = tri[i * 2 + 0];
+        v[i * 7 + 1] = tri[i * 2 + 1];
+        v[i * 7 + 3] = (tri[i * 2 + 0] + 1.0f) * 0.5f;
+        v[i * 7 + 4] = (tri[i * 2 + 1] + 1.0f) * 0.5f;
+        v[i * 7 + 5] = 1.0f;
+        v[i * 7 + 6] = 2.0f;
     }
     tmp.vertex_count = 3;
     tmp.indices = malloc(sizeof(uint32_t) * 3);
