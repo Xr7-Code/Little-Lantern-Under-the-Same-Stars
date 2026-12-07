@@ -25,7 +25,7 @@ static void buf_reserve(MeshBuffer* b, int extra_verts, int extra_indices) {
     if (b->vertex_count + extra_verts > b->cap_vertices) {
         int newcap = b->cap_vertices ? b->cap_vertices * 2 : 1024;
         while (newcap < b->vertex_count + extra_verts) newcap *= 2;
-        b->vertices = realloc(b->vertices, sizeof(float) * 6 * (size_t)newcap);
+        b->vertices = realloc(b->vertices, sizeof(float) * 7 * (size_t)newcap);
         b->cap_vertices = newcap;
     }
     if (b->index_count + extra_indices > b->cap_indices) {
@@ -36,17 +36,18 @@ static void buf_reserve(MeshBuffer* b, int extra_verts, int extra_indices) {
     }
 }
 
-void emit_quad_shades(MeshBuffer* b, const float p[4][3], const float uv[4][2], const float shade[4]) {
+void emit_quad_shades(MeshBuffer* b, const float p[4][3], const float uv[4][2], const float shade[4], int face) {
     buf_reserve(b, 4, 6);
     int base = b->vertex_count;
     for (int i = 0; i < 4; i++) {
-        float* v = &b->vertices[(size_t)(base + i) * 6];
+        float* v = &b->vertices[(size_t)(base + i) * 7];
         v[0] = p[i][0];
         v[1] = p[i][1];
         v[2] = p[i][2];
         v[3] = uv[i][0];
         v[4] = uv[i][1];
         v[5] = shade[i];
+        v[6] = (float)face;
     }
     uint32_t* idx = &b->indices[b->index_count];
     if (shade[0] + shade[2] > shade[1] + shade[3]) {
@@ -68,9 +69,9 @@ void emit_quad_shades(MeshBuffer* b, const float p[4][3], const float uv[4][2], 
     b->index_count += 6;
 }
 
-void emit_quad(MeshBuffer* b, const float p[4][3], const float uv[4][2], float shade) {
+void emit_quad(MeshBuffer* b, const float p[4][3], const float uv[4][2], float shade, int face) {
     float s[4] = {shade, shade, shade, shade};
-    emit_quad_shades(b, p, uv, s);
+    emit_quad_shades(b, p, uv, s, face);
 }
 
 typedef struct {
@@ -106,7 +107,7 @@ static const int k_face_normal[6][3] = {
     {1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1},
 };
 static const float k_face_shade[6] = {0.74f, 0.74f, 1.0f, 0.45f, 0.86f, 0.86f};
-static const float k_ao_mult[4] = {0.52f, 0.72f, 0.87f, 1.0f};
+static const float k_ao_mult[4] = {0.45f, 0.65f, 0.82f, 1.0f};
 
 static void face_ao(MeshCtx* ctx, int face, const int base[3], int size, const float p[4][3], float ao_out[4]) {
     const int* n = k_face_normal[face];
@@ -289,7 +290,7 @@ void build_chunk_mesh(WorldState* w, WorldChunk* c, ChunkMesh* out) {
                         float shades[4];
                         for (int i = 0; i < 4; i++) shades[i] = shade * ao[i];
                         MeshBuffer* dst = mat_is_liquid(m2) ? &out->water : (mat_is_cutout(m2) ? &out->cutout : &out->opaque);
-                        emit_quad_shades(dst, p, uv, shades);
+                        emit_quad_shades(dst, p, uv, shades, face);
                         continue;
                     }
 
@@ -352,7 +353,7 @@ void build_chunk_mesh(WorldState* w, WorldChunk* c, ChunkMesh* out) {
                         float shades[4];
                         for (int i = 0; i < 4; i++) shades[i] = shade * ao[i];
                         MeshBuffer* dst = mat_is_liquid(m) ? &out->water : (mat_is_cutout(m) ? &out->cutout : &out->opaque);
-                        emit_quad_shades(dst, p, uv, shades);
+                        emit_quad_shades(dst, p, uv, shades, face);
                     }
                 }
             }

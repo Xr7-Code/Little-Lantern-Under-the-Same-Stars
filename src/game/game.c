@@ -46,6 +46,8 @@ void game_init(GameState* g, uint32_t seed) {
             g->guardian_count++;
         }
     }
+
+    creatures_spawn(g);
 }
 
 void game_destroy(GameState* g) {
@@ -119,6 +121,7 @@ void game_update(GameState* g, const Input* in, float dt) {
     (void)moved;
     fox_update(&g->fox, g->world, p, dt, g->hint, sizeof(g->hint));
     for (int i = 0; i < g->guardian_count; i++) guardian_update(&g->guardians[i], g->world, p, dt);
+    creatures_update(g, dt);
 
     if (g->tree_damage_accum > 6.0f) {
         for (int i = 0; i < g->guardian_count; i++) {

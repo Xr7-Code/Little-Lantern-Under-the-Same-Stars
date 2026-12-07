@@ -15,13 +15,20 @@ und ein Dual-Mode-Bausystem (2x2x2 grob / 1x1x1 fein) mit einheitlichem 8x8/4x4-
 - **Feste Bäume**: Eiche, Kiefer/Tanne, Birke, Apfelbaum – abstandskontrolliert mit Hang- und Untergrundprüfung
 - **Textursystem**: vollprozeduraler 8x8-Atlas, Sub-Blöcke greifen auf das passende 4x4-Viertel der
   8x8-Seitentextur zu; Laub mit Alpha-Scissoring (kein Sortieren nötig)
-- **Licht**: Sonnenlicht-Spalten + Flood-Fill, Fackeln/Laternen/Glut als Lichtquellen,
-  Ambient Occlusion an Kanten und Ecken, warmes Tageslicht und kühles Nachtambiente
-- **Atmosphäre & UI**: dunkle Vignette, Kälte-Frost-Vignette, Fadenkreuz, Hotbar mit Blocknamen,
-  Kälteanzeige, Uhrzeit und Wetteranzeige
+- **Licht & Schatten**: richtungsabhängiges Sonnenlicht pro Blockseite (Tagesverlauf),
+  Sonnenlicht-Spalten + Flood-Fill, Fackeln/Laternen/Glut als Lichtquellen mit Flacker-Glühen,
+  markante Ambient Occlusion an Kanten und Ecken, kühles Mondlicht und Nachtambiente
+- **Atmosphäre & UI**: Komfort-Vignette gegen Bewegungsübelkeit, Kälte-Frost-Vignette,
+  Unterwasser-Overlay mit Kurzsicht-Nebel, ziehende Wolken im Himmel, Fadenkreuz,
+  Hotbar mit Blocknamen, Kälteanzeige, Uhrzeit und Wetteranzeige
+- **Wasser**: echte Seen und Flüsse, animierte Wellen, Sonnenspiegelung und Fresnel-Schimmer,
+  blaues Unterwasser-Fogging beim Eintauchen
+- **Wetter-Partikel**: fallender Schnee (taumelnd) und Regen (schnell, windversetzt) um den Spieler
 - **Spieler**: Physik, Kollision, Schwimmen, Flugmodus (Debug), Kälte-Vignette mit wärmenden Feuerstellen
 - **Fuchs-Begleiter** mit Zustandsautomaten (Folgen, Sitzen, Schlafen, Spielen, Schutz suchen, Hunger)
 - **Waldwächter** mit Agitationswert: rücksichtsloser Kahlschlag macht sie unruhig und sie drängen zurück
+- **Tiere**: Hasen (hüpfend), Schafe, Hirsche und kreisende Vögel – biombasiertes Spawnen,
+  Fluchtinstinkt vor dem Spieler, animierte Beine, Ohren und Flügel
 - **Wetter** (Klar → Bedeckt → Regen/Schneefall – Schneefall in kalten Biomen) mit weichem Übergang,
   Nebel und Kälte-Einfluss; saubere Schneegrenze an Bergen ohne gefleckte Übergänge
 - **Dynamische Musik** (prozedurale Piano-artige Synthese) mit Tag/Nacht- und Wetter-Crossfade + Regenrauschen
@@ -64,7 +71,8 @@ src/
   render/   atlas (prozedurale 8x8-Texturen + Font), mesh (Face-Culling, 8x8/4x4-UVs),
             gl_loader (eigener GL-3.3-Loader), renderer (Shader, Sky, Wasser, Vignette, HUD)
   game/     player (Physik, Dual-Mode-Bauen), followers (Fuchs, Waldwächter),
-            weather (Wetter, Kälte), inventory, game (Spielzustand, Streaming)
+            creatures (Hasen, Schafe, Hirsche, Vögel), weather (Wetter, Kälte), inventory,
+            game (Spielzustand, Streaming)
   audio/    audio (prozedurale Musik-Synthese, Wetter-Crossfade, WAV-Export)
   platform/ platform_glfw (Fenster/Eingabe)
 tests/      headless_test.c (GPU-freie Testsuite)
