@@ -14,6 +14,7 @@ typedef enum {
 
 typedef struct {
     int height;
+    int snowline;
     Biome biome;
     float temp;
     float moist;
