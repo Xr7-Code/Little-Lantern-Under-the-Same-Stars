@@ -1,5 +1,7 @@
 #include <stdio.h>
 #include <math.h>
+#include <string.h>
+#include <stdbool.h>
 #include "../src/core/noise.h"
 #include "../src/world/world.h"
 #include "../src/gen/terrain.h"
@@ -246,6 +248,90 @@ int main(void) {
         mesh_buffer_free(&m4.water);
     }
     world_destroy(w4);
+
+    {
+        FILE* f = fopen("src/render/renderer.c", "rb");
+        CHECK(f != NULL, "renderer.c readable");
+        if (f) {
+            static char src[200000];
+            size_t n = fread(src, 1, sizeof(src) - 1, f);
+            fclose(f);
+            src[n] = '\0';
+            const char* names[] = {"world_vs", "world_fs", "sky_vs", "sky_fs", "hud_vs", "hud_fs", "vignette_fs"};
+            for (size_t ni = 0; ni < sizeof(names) / sizeof(names[0]); ni++) {
+                char key[128];
+                snprintf(key, sizeof(key), "static const char* k_%s =", names[ni]);
+                const char* p = strstr(src, key);
+                CHECK(p != NULL, names[ni]);
+                if (!p) { g_failures++; continue; }
+                static char sh[32768];
+                size_t sl = 0;
+                p += strlen(key);
+                while (*p && *p != '"') p++;
+                while (*p == '"') {
+                    p++;
+                    while (*p && *p != '"') {
+                        if (*p == '\\' && (p[1] == 'n' || p[1] == '"' || p[1] == '\\')) {
+                            sh[sl++] = (p[1] == 'n') ? '\n' : p[1];
+                            p += 2;
+                        } else {
+                            sh[sl++] = *p++;
+                        }
+                    }
+                    if (*p == '"') p++;
+                    while (*p && *p != '"' && *p != ';') p++;
+                    if (*p == ';') break;
+                }
+                sh[sl] = '\0';
+                int mains = 0, depth = 0, line_no_dup_ok = 1;
+                char seen[64][32];
+                int seen_count = 0;
+                char* line = sh;
+                while (*line) {
+                    char* eol = strchr(line, '\n');
+                    size_t len = eol ? (size_t)(eol - line) : strlen(line);
+                    char buf[256];
+                    if (len >= sizeof(buf)) len = sizeof(buf) - 1;
+                    memcpy(buf, line, len);
+                    buf[len] = '\0';
+                    char* s = buf;
+                    while (*s == ' ' || *s == '\t') s++;
+                    if (strncmp(s, "void main", 9) == 0) mains++;
+                    if (depth == 0 &&
+                        (strncmp(s, "in ", 3) == 0 || strncmp(s, "out ", 4) == 0 ||
+                         strncmp(s, "uniform ", 8) == 0)) {
+                        char name[32] = {0};
+                        const char* sp = strrchr(s, ' ');
+                        if (sp) {
+                            size_t nl = strcspn(sp + 1, " ;");
+                            if (nl < sizeof(name)) {
+                                memcpy(name, sp + 1, nl);
+                                bool dup = false;
+                                for (int i = 0; i < seen_count; i++)
+                                    if (strcmp(seen[i], name) == 0) dup = true;
+                                if (dup) line_no_dup_ok = 0;
+                                else if (seen_count < 64) {
+                                    snprintf(seen[seen_count], 32, "%s", name);
+                                    seen_count++;
+                                }
+                            }
+                        }
+                    }
+                    for (size_t ci = 0; ci < len; ci++) {
+                        if (buf[ci] == '{') depth++;
+                        else if (buf[ci] == '}') depth--;
+                    }
+                    if (!eol) break;
+                    line = eol + 1;
+                }
+                if (mains != 1 || depth != 0 || !line_no_dup_ok) {
+                    fprintf(stderr, "Shader %s: mains=%d depth=%d dup_decl=%d\n", names[ni], mains, depth, !line_no_dup_ok);
+                    g_failures++;
+                }
+                printf("INFO: shader %s geprueft (main=%d, decls ok=%d)\n", names[ni], mains, line_no_dup_ok);
+            }
+        }
+    }
 
     printf("\n%s (%d failures)\n", g_failures == 0 ? "ALL TESTS PASSED" : "TESTS FAILED", g_failures);
     return g_failures == 0 ? 0 : 1;
