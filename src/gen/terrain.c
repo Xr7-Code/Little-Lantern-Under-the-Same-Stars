@@ -18,13 +18,15 @@ void terrain_column(WorldState* w, int bx, int bz, ColumnInfo* out) {
     float rim = ll_smoothstep(0.62f, 0.97f, dist) * 30.0f;
 
     float hf = 46.0f + hills * (8.0f - 5.0f * valley) + mountains + rim;
-    if (valley > 0.4f) hf -= (hf - 40.0f) * (valley - 0.4f) * 0.9f;
+    float lake = ll_smoothstep(0.52f, 0.92f, valley) * (1.0f - mount_mask);
+    hf = ll_lerp(hf, 32.5f, lake);
+    if (valley > 0.4f) hf -= (hf - 40.0f) * (valley - 0.4f) * 1.1f;
 
     float r = fabsf(noise_fbm2(seed ^ TERRAIN_SEED_RIVER, fx * 0.0045f, fz * 0.0045f, 3, 2.0f, 0.5f) - 0.5f);
     float river_strength = 1.0f - ll_smoothstep(0.004f, 0.020f, r);
     bool river = false;
     if (river_strength > 0.0f && dist < 0.75f && hf < 60.0f) {
-        float target = (float)TERRAIN_SEA_BIG - 1.5f + river_strength * 2.0f;
+        float target = (float)TERRAIN_SEA_BIG - 2.0f + river_strength * 1.5f;
         hf = ll_lerp(hf, target, river_strength * ll_clampf((60.0f - hf) / 16.0f, 0.0f, 1.0f));
         river = river_strength > 0.55f;
     }

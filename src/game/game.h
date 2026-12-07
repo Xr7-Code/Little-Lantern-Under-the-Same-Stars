@@ -5,6 +5,7 @@
 #include "player.h"
 #include "inventory.h"
 #include "followers.h"
+#include "creatures.h"
 #include "weather.h"
 
 extern float g_time_of_day;
@@ -21,13 +22,15 @@ typedef struct Input {
     float move_scale;
 } Input;
 
-typedef struct {
+typedef struct GameState {
     WorldState* world;
     PlayerState player;
     Inventory inventory;
     FoxCompanion fox;
     ForestGuardian guardians[8];
     int guardian_count;
+    Creature creatures[CREATURE_MAX];
+    int creature_count;
     WeatherState weather;
     float time_of_day;
     float day_speed;

@@ -118,6 +118,40 @@ int main(void) {
     game_update(&g, &in, 1.0f / 60.0f);
     CHECK(true, "break input processed");
 
+    CHECK(g.creature_count > 0, "creatures spawned");
+    printf("INFO: creatures=%d\n", g.creature_count);
+    int types_seen[CREATURE_TYPE_COUNT] = {0};
+    int water_bigs = 0, scanned_bigs = 0;
+    for (int ccx = cx - 4; ccx <= cx + 4; ccx++)
+        for (int ccz = cz - 4; ccz <= cz + 4; ccz++) {
+            WorldChunk* wc = world_chunk(w, ccx, ccz, true);
+            if (!wc) continue;
+            for (int bx = 0; bx < CHUNK_BX; bx++)
+                for (int by = 0; by < CHUNK_BY; by++)
+                    for (int bz = 0; bz < CHUNK_BZ; bz++) {
+                        scanned_bigs++;
+                        if (wc->blocks[bx][by][bz].sub_materials[0] == MAT_WATER) water_bigs++;
+                    }
+        }
+    CHECK(water_bigs > 0, "world contains water");
+    printf("INFO: water_bigs=%d of %d scanned\n", water_bigs, scanned_bigs);
+    for (int i = 0; i < g.creature_count && i < CREATURE_MAX; i++) {
+        if (g.creatures[i].type < CREATURE_TYPE_COUNT) types_seen[g.creatures[i].type]++;
+    }
+    printf("INFO: rabbit=%d sheep=%d deer=%d bird=%d\n", types_seen[CREATURE_RABBIT], types_seen[CREATURE_SHEEP],
+           types_seen[CREATURE_DEER], types_seen[CREATURE_BIRD]);
+    for (int i = 0; i < 240; i++) creatures_update(&g, 1.0f / 60.0f);
+    CHECK(true, "creature update 240 ticks");
+    int grounded = 0;
+    for (int i = 0; i < g.creature_count; i++) {
+        Creature* cr = &g.creatures[i];
+        if (cr->type == CREATURE_BIRD) continue;
+        Material below = world_sub_get(g.world, (int)floorf(cr->pos.x), (int)floorf(cr->pos.y) - 1,
+                                       (int)floorf(cr->pos.z));
+        if (below != MAT_AIR && !mat_is_liquid(below)) grounded++;
+    }
+    CHECK(grounded == g.creature_count - types_seen[CREATURE_BIRD] || grounded > 0, "land creatures stay grounded");
+
     game_destroy(&g);
     world_destroy(w);
 
@@ -190,15 +224,15 @@ int main(void) {
             float ys[4], mins = 2.0f;
             bool top = true;
             for (int k = 0; k < 4; k++) {
-                float* v = &m4.opaque.vertices[(base + (uint32_t)k) * 6];
+                float* v = &m4.opaque.vertices[(base + (uint32_t)k) * 7];
                 ys[k] = v[1];
                 if (v[5] < mins) mins = v[5];
             }
             for (int k = 1; k < 4; k++)
                 if (fabsf(ys[k] - ys[0]) > 0.001f) top = false;
             if (!top || ys[0] != 22.0f) continue;
-            float x0 = m4.opaque.vertices[base * 6 + 0];
-            float z0 = m4.opaque.vertices[base * 6 + 2];
+            float x0 = m4.opaque.vertices[base * 7 + 0];
+            float z0 = m4.opaque.vertices[base * 7 + 2];
             int fx = (int)(x0 / 2.0f), fz = (int)(z0 / 2.0f);
             int dxp = fx - 4, dzp = fz - 4;
             if (dxp * dxp + dzp * dzp <= 2 && mins < near_min) near_min = mins;

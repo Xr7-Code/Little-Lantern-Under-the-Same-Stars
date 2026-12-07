@@ -19,6 +19,7 @@ CORE_SRCS := \
 	src/render/mesh.c \
 	src/game/player.c \
 	src/game/followers.c \
+	src/game/creatures.c \
 	src/game/weather.c \
 	src/game/inventory.c \
 	src/game/game.c \
