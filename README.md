@@ -15,7 +15,10 @@ und ein Dual-Mode-Bausystem (2x2x2 grob / 1x1x1 fein) mit einheitlichem 8x8/4x4-
   Täler, Flüsse, Seen, Strände, Grenzgebirge am Weltrand (kein Insel-Endlos-Ozean),
   klimabasierte Schneegrenze (Höhe + Breitengrad + Noise),
   Biome über Temperatur-/Feuchtigkeits-Noise (Wiese, Laubwald, Kiefernwald, Schneelandschaft, Gebirge)
-- **Feste Bäume**: Eiche, Kiefer/Tanne, Birke, Apfelbaum – abstandskontrolliert mit Hang- und Untergrundprüfung
+- **Feste Bäume**: Eiche, Kiefer/Tanne, Birke, Apfelbaum – abstandskontrolliert mit Hang- und Untergrundprüfung,
+  einzelne Kiefern auch in hohen Berglagen
+- **Vegetation**: Grasbüschel, rote und weiße Blumen und Büsche (auch Beerensträucher) –
+  biomabhängig auf Wiesen und Waldlichtungen, ohne Kollision, mit Alpha-Scissoring
 - **Textursystem**: vollprozeduraler 8x8-Atlas, Sub-Blöcke greifen auf das passende 4x4-Viertel der
   8x8-Seitentextur zu; Laub mit Alpha-Scissoring (kein Sortieren nötig)
 - **Licht & Schatten**: richtungsabhängiges Sonnenlicht pro Blockseite (Tagesverlauf),

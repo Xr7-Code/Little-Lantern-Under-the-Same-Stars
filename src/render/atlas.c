@@ -402,6 +402,40 @@ static void paint_tile(int tile) {
             set(tile, 5, 5, 226, 74, 52, 255);
             set(tile, 6, 5, 226, 74, 52, 255);
             break;
+        case TILE_TALL_GRASS:
+            for (int y = 0; y < 8; y++)
+                for (int x = 0; x < 8; x++) set(tile, x, y, 0, 0, 0, 0);
+            for (int x = 0; x < 8; x++) {
+                uint32_t bh = noise_hash3(ATLAS_SEED ^ 0x67A5u, x, 0, tile);
+                int top = 1 + (int)(bh % 5);
+                int lean = (int)(bh % 3) - 1;
+                for (int y = 7; y >= top; y--) {
+                    int xx = x + (y < 4 ? lean : 0);
+                    if (xx < 0 || xx > 7) continue;
+                    int v = vary(tile, xx, y, 14);
+                    set(tile, xx, y, (uint8_t)ll_clampi(84 + v, 0, 255), (uint8_t)ll_clampi(134 + v, 0, 255),
+                        (uint8_t)ll_clampi(58 + v, 0, 255), 255);
+                }
+            }
+            break;
+        case TILE_FLOWER_RED:
+        case TILE_FLOWER_WHITE: {
+            bool red = tile == TILE_FLOWER_RED;
+            uint8_t pr = red ? 214 : 246, pg = red ? 64 : 244, pb = red ? 48 : 238;
+            for (int y = 0; y < 8; y++)
+                for (int x = 0; x < 8; x++) set(tile, x, y, 0, 0, 0, 0);
+            for (int y = 3; y < 8; y++) set(tile, 3, y, 74, 118, 52, 255);
+            set(tile, 2, 5, 88, 130, 58, 255);
+            set(tile, 4, 4, 88, 130, 58, 255);
+            set(tile, 3, 0, pr, pg, pb, 255);
+            set(tile, 2, 1, pr, pg, pb, 255);
+            set(tile, 3, 1, 250, 208, 88, 255);
+            set(tile, 4, 1, pr, pg, pb, 255);
+            set(tile, 2, 2, pr, pg, pb, 255);
+            set(tile, 3, 2, pr, pg, pb, 255);
+            set(tile, 4, 2, pr, pg, pb, 255);
+            break;
+        }
         case TILE_WHITE:
             fill_flat(tile, 255, 255, 255, 0);
             break;
