@@ -11,7 +11,6 @@ bool tree_candidate_in_cell(WorldState* w, int cell_x, int cell_z, int* out_bx, 
     int off_z = (int)(noise_hash2(w->seed ^ 0x3D7Au, cell_x, cell_z) % TREE_CELL);
     int root_bx = cell_x * TREE_CELL + off_x;
     int root_bz = cell_z * TREE_CELL + off_z;
-    if (h % 5 == 0) return false;
 
     ColumnInfo ci;
     terrain_column(w, root_bx, root_bz, &ci);
@@ -43,6 +42,10 @@ bool tree_candidate_in_cell(WorldState* w, int cell_x, int cell_z, int* out_bx, 
             else if (h % 3 == 0) species = TREE_OAK;
             else if (h % 3 == 1) species = TREE_BIRCH;
             else return false;
+            break;
+        case BIOME_MOUNTAIN:
+            if (h % 9 != 0) return false;
+            species = TREE_PINE;
             break;
         default:
             return false;
@@ -143,6 +146,61 @@ void trees_decorate(WorldState* w, WorldChunk* c) {
                     shape.cells[i].mat != (uint8_t)MAT_LOG_PINE && shape.cells[i].mat != (uint8_t)MAT_LOG_BIRCH)
                     continue;
                 for (int s = 0; s < 8; s++) b->sub_materials[s] = shape.cells[i].mat;
+            }
+        }
+}
+
+void vegetation_decorate(WorldState* w, WorldChunk* c, const ColumnInfo cols[CHUNK_BX][CHUNK_BZ]) {
+    int base_bx = c->cx * CHUNK_BX, base_bz = c->cz * CHUNK_BZ;
+    for (int bx = 0; bx < CHUNK_BX; bx++)
+        for (int bz = 0; bz < CHUNK_BZ; bz++) {
+            const ColumnInfo* ci = &cols[bx][bz];
+            if (ci->height <= TERRAIN_SEA_BIG + 1 || ci->height + 1 >= CHUNK_BY) continue;
+            if (ci->slope >= 2.0f) continue;
+            int wbx = base_bx + bx, wbz = base_bz + bz;
+            uint32_t h = noise_hash2(w->seed ^ 0x7E67u, wbx, wbz);
+            VoxelBlock2x2x2* b = &c->blocks[bx][ci->height + 1][bz];
+            if (b->sub_materials[0] != MAT_AIR) continue;
+
+            Material plant = MAT_AIR;
+            bool bush = false;
+            switch (ci->biome) {
+                case BIOME_MEADOW:
+                    if (h % 4 == 0) plant = MAT_TALL_GRASS;
+                    else if (h % 31 == 7) plant = MAT_FLOWER_RED;
+                    else if (h % 37 == 11) plant = MAT_FLOWER_WHITE;
+                    else if (h % 53 == 9) {
+                        plant = MAT_LEAVES_APPLE;
+                        bush = true;
+                    }
+                    break;
+                case BIOME_FOREST_OAK:
+                    if (h % 5 == 0) plant = MAT_TALL_GRASS;
+                    else if (h % 23 == 3) plant = (h % 2) ? MAT_FLOWER_WHITE : MAT_FLOWER_RED;
+                    else if (h % 19 == 7) {
+                        plant = MAT_LEAVES_OAK;
+                        bush = true;
+                    }
+                    break;
+                case BIOME_FOREST_PINE:
+                    if (h % 7 == 0) plant = MAT_TALL_GRASS;
+                    else if (h % 29 == 11) {
+                        plant = MAT_LEAVES_PINE;
+                        bush = true;
+                    }
+                    break;
+                default:
+                    break;
+            }
+            if (plant == MAT_AIR) continue;
+
+            if (bush) {
+                for (int s = 0; s < 4; s++) b->sub_materials[s] = (uint8_t)plant;
+            } else {
+                int sx = (int)(h % 2);
+                int sz = (int)((h >> 3) % 2);
+                b->sub_materials[SUB_IDX(sx, 0, sz)] = (uint8_t)plant;
+                b->sub_materials[SUB_IDX(sx, 1, sz)] = (uint8_t)plant;
             }
         }
 }

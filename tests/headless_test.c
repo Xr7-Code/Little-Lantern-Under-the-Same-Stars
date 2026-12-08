@@ -67,6 +67,27 @@ int main(void) {
     CHECK(trees > 0, "trees placed");
     printf("INFO: tree logs=%d\n", trees);
 
+    int tufts = 0, flowers = 0, bushes = 0;
+    for (int ax = cx - 2; ax <= cx + 2; ax++)
+        for (int az = cz - 2; az <= cz + 2; az++) {
+            WorldChunk* t = world_chunk(w, ax, az, true);
+            if (!t) continue;
+            for (int bx = 0; bx < CHUNK_BX; bx++)
+                for (int by = 0; by < CHUNK_BY; by++)
+                    for (int bz = 0; bz < CHUNK_BZ; bz++) {
+                        Material m0 = (Material)t->blocks[bx][by][bz].sub_materials[0];
+                        if (m0 == MAT_TALL_GRASS) tufts++;
+                        if (m0 == MAT_FLOWER_RED || m0 == MAT_FLOWER_WHITE) flowers++;
+                        if ((m0 == MAT_LEAVES_OAK || m0 == MAT_LEAVES_PINE || m0 == MAT_LEAVES_APPLE) &&
+                            t->blocks[bx][by][bz].sub_materials[SUB_IDX(1, 1, 1)] == MAT_AIR &&
+                            t->blocks[bx][by][bz].sub_materials[SUB_IDX(1, 0, 1)] != MAT_AIR &&
+                            t->blocks[bx][by][bz].sub_materials[SUB_IDX(0, 0, 0)] != MAT_AIR)
+                            bushes++;
+                    }
+        }
+    CHECK(tufts > 0, "grass tufts placed");
+    printf("INFO: tufts=%d flowers=%d bushes=%d\n", tufts, flowers, bushes);
+
     ChunkMesh mesh;
     mesh_buffer_init(&mesh.opaque);
     mesh_buffer_init(&mesh.cutout);

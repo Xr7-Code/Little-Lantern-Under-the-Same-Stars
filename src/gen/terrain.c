@@ -187,13 +187,17 @@ void terrain_generate_chunk(WorldState* w, WorldChunk* c) {
         }
 
     trees_decorate(w, c);
+    vegetation_decorate(w, c, cols);
 
     for (int bx = 0; bx < CHUNK_BX; bx++)
         for (int bz = 0; bz < CHUNK_BZ; bz++)
             for (int by = 0; by < CHUNK_BY; by++) {
                 VoxelBlock2x2x2* b = &c->blocks[bx][by][bz];
-                if (b->sub_materials[0] == MAT_AIR)
-                    for (int i = 1; i < 8; i++) b->sub_materials[i] = MAT_AIR;
+                bool any_sub = false;
+                for (int i = 0; i < 8 && !any_sub; i++)
+                    if (b->sub_materials[i] != MAT_AIR) any_sub = true;
+                if (!any_sub)
+                    for (int i = 0; i < 8; i++) b->sub_materials[i] = MAT_AIR;
             }
 
     chunk_light_compute(c);
