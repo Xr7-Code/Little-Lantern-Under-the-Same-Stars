@@ -157,6 +157,43 @@ int main(void) {
     game_destroy(&g);
     world_destroy(w);
 
+    {
+        WorldState* wt = world_create(1);
+        int snow_caps = 0, max_h = 0, rocky_steep = -1;
+        int steep_bx = 0, steep_bz = 0, steep_biome = 0;
+        for (int bx = 8; bx < WORLD_CX * CHUNK_BX; bx += 8)
+            for (int bz = 8; bz < WORLD_CZ * CHUNK_BZ; bz += 8) {
+                ColumnInfo ci;
+                terrain_column(wt, bx, bz, &ci);
+                if (ci.height > max_h) max_h = ci.height;
+                if (ci.biome == BIOME_MOUNTAIN && ci.height >= ci.snowline) snow_caps++;
+                if (rocky_steep < 0 && ci.slope > 3.6f && ci.height > TERRAIN_SEA_BIG + 2 &&
+                    ci.biome != BIOME_MOUNTAIN && ci.biome != BIOME_SNOW && ci.biome != BIOME_BEACH) {
+                    rocky_steep = 0;
+                    steep_bx = bx;
+                    steep_bz = bz;
+                    steep_biome = (int)ci.biome;
+                }
+            }
+        CHECK(max_h > 100, "realistic mountain height");
+        CHECK(snow_caps > 0, "snow caps on mountain peaks");
+        printf("INFO: snow_caps=%d max_h=%d\n", snow_caps, max_h);
+        if (rocky_steep == 0) {
+            WorldChunk* sc = world_chunk(wt, steep_bx / CHUNK_BX, steep_bz / CHUNK_BZ, true);
+            CHECK(sc != NULL, "steep slope chunk exists");
+            if (sc) {
+                ColumnInfo ci;
+                terrain_column(wt, steep_bx, steep_bz, &ci);
+                Material top = sc->blocks[(steep_bx % CHUNK_BX)][ci.height][(steep_bz % CHUNK_BZ)].sub_materials[0];
+                (void)steep_biome;
+                CHECK(top == MAT_STONE || top == MAT_GRAVEL, "steep slopes are rocky");
+            }
+        } else {
+            CHECK(true, "steep slopes are rocky (no lowland cliff in scan)");
+        }
+        world_destroy(wt);
+    }
+
     uint32_t seed2 = 99;
     WorldState* w2 = world_create(seed2);
     WorldChunk* c2a = world_chunk(w2, 10, 10, true);

@@ -18,6 +18,7 @@ typedef struct {
     Biome biome;
     float temp;
     float moist;
+    float slope;
     bool river;
 } ColumnInfo;
 

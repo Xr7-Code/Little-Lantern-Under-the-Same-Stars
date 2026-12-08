@@ -10,7 +10,10 @@ und ein Dual-Mode-Bausystem (2x2x2 grob / 1x1x1 fein) mit einheitlichem 8x8/4x4-
 
 - **Chunk-basierte Welt** (16x64x16 große Blöcke) mit deterministischer Prozedural-Generierung (fBm/Value-Noise)
 - **2x2x2-Großblöcke mit 8 Sub-Blöcken** (`VoxelBlock2x2x2`), Dual-Mode-Bauen & Abbauen über das Mausrad
-- **Terrain**: Täler, Hügel, Berge mit Randkämmen (kein Insel-Endlos-Ozean), Flüsse, Seen, Strände,
+- **Terrain (realistisch)**: Domain-Warping für organische Bergzüge, geglättete Höhenfelder mit
+  natürlichen Hängen, hangabhängige Materialien (Fels an Steilhängen, Sand an Ufern, Kies am Seegrund),
+  Täler, Flüsse, Seen, Strände, Grenzgebirge am Weltrand (kein Insel-Endlos-Ozean),
+  klimabasierte Schneegrenze (Höhe + Breitengrad + Noise),
   Biome über Temperatur-/Feuchtigkeits-Noise (Wiese, Laubwald, Kiefernwald, Schneelandschaft, Gebirge)
 - **Feste Bäume**: Eiche, Kiefer/Tanne, Birke, Apfelbaum – abstandskontrolliert mit Hang- und Untergrundprüfung
 - **Textursystem**: vollprozeduraler 8x8-Atlas, Sub-Blöcke greifen auf das passende 4x4-Viertel der
